@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresos · Mis Gastos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+    <div class="container">
+      <div class="navbar-header">
+        <a class="navbar-brand" href="/">Mis Gastos</a>
+      </div>
+      <ul class="nav navbar-nav">
+        <li><a href="/" data-testid="nav-gastos">Gastos</a></li>
+        <li class="active"><a href="/ingresos.html" data-testid="nav-ingresos" aria-current="page">Ingresos</a></li>
+        <li><a href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
+        <li><a href="/reportes.html" data-testid="nav-reportes">Reportes</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container contenido">
+    <header class="cabecera">
+      <h1 data-testid="pantalla-titulo">Ingresos</h1>
+      <p class="subtitulo">Anota cuánto dinero entra y por dónde.</p>
+    </header>
+
+    <section class="panel panel-default" aria-labelledby="titulo-nuevo">
+      <div class="panel-heading">
+        <h2 id="titulo-nuevo" class="panel-title">Nuevo ingreso</h2>
+      </div>
+      <div class="panel-body">
+        <p data-testid="ingreso-sin-categorias" class="alert alert-info aviso" hidden>Primero crea una categoría de ingresos en <a href="/categorias.html" class="alert-link">Categorías</a></p>
+        <form id="form-ingreso" class="formulario" novalidate>
+          <div class="form-group">
+            <label for="ingreso-monto" class="control-label">Monto</label>
+            <input id="ingreso-monto" data-testid="ingreso-monto" class="form-control" type="number"
+                   step="0.01" inputmode="decimal" placeholder="0.00" autocomplete="off"
+                   aria-describedby="ingreso-error">
+          </div>
+          <div class="form-group">
+            <label for="ingreso-tipo" class="control-label">Tipo o billetera</label>
+            <select id="ingreso-tipo" data-testid="ingreso-tipo" class="form-control"
+                    aria-describedby="ingreso-error">
+              <option value="">Elige una categoría</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <button id="ingreso-guardar" data-testid="ingreso-guardar" type="submit"
+                    class="btn btn-primary boton">Guardar ingreso</button>
+          </div>
+        </form>
+        <p id="ingreso-error" data-testid="ingreso-error" class="alert alert-danger error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <section class="panel panel-default" aria-labelledby="titulo-lista">
+      <div class="panel-heading">
+        <h2 id="titulo-lista" class="panel-title">Ingresos registrados</h2>
+      </div>
+      <div class="panel-body">
+        <p data-testid="ingresos-vacio" class="vacio" hidden>Aún no hay ingresos registrados</p>
+        <ul data-testid="ingresos-lista" class="list-group lista"></ul>
+      </div>
+    </section>
+  </main>
+  <script src="/ingresos.js" type="module"></script>
+</body>
+</html>

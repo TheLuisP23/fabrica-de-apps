@@ -3,67 +3,78 @@
   "fallo": null,
   "nombre": "Mis Gastos",
   "slug": "mis-gastos",
-  "costo_usd": 1.1076,
+  "costo_usd": 3.6087,
   "pedido": [
-    "Registrar mis gastos de forma básica: solo cuánto gasté y el tipo de gasto"
+    "Registrar mis gastos de forma básica: solo cuánto gasté y el tipo de gasto",
+    "Usar Bootstrap 3 en la interfaz de la aplicación",
+    "Tener distintas pantallas, incluida una para el registro de ingresos",
+    "Indicar en cada ingreso el tipo de ingreso o a qué billetera pertenece",
+    "Crear yo mismo las categorías, tanto para gastos como para ingresos, y usarlas al registrarlos",
+    "Ver reportes visuales con gráficos de mis gastos e ingresos"
   ],
-  "cambio": [],
+  "cambio": [
+    "Usar Bootstrap 3 en la interfaz de la aplicación",
+    "Tener distintas pantallas, incluida una para el registro de ingresos",
+    "Indicar en cada ingreso el tipo de ingreso o a qué billetera pertenece",
+    "Crear yo mismo las categorías, tanto para gastos como para ingresos, y usarlas al registrarlos",
+    "Ver reportes visuales con gráficos de mis gastos e ingresos"
+  ],
   "etapas": [
     {
       "etapa": "Spec",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 35,
-      "costo_usd": 0.1476
+      "segundos": 256,
+      "costo_usd": 0.8416
     },
     {
       "etapa": "Pruebas (fase roja)",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 133,
-      "costo_usd": 0.4682
+      "segundos": 508,
+      "costo_usd": 1.7677
     },
     {
       "etapa": "Implementación y QA",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 212,
-      "costo_usd": 0.8758
+      "segundos": 761,
+      "costo_usd": 3.0764
     },
     {
       "etapa": "Revisión",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 235,
-      "costo_usd": 1.1076
+      "segundos": 804,
+      "costo_usd": 3.6087
     }
   ],
   "revision": {
+    "resumen": "Revisé a mano rutas.py, migraciones/001.sql, las 4 páginas HTML y todo el JS y CSS propio. No pude ejecutar nada: el sandbox de Bash no arrancó porque falta socat. Por eso no corrí pytest ni ruff, y lo que sigue sale solo de leer el código. No encontré ningún fallo bloqueante. Todas las consultas SQL usan parámetros; los nombres de tabla en los f-string los fija el código y no vienen del usuario. Todo el texto del usuario se pinta con textContent. Las tablas nuevas van en la migración 001 y la tabla gastos no se toca. Las validaciones de la API y del cliente, los mensajes, el orden de listas y reportes (total descendente y luego tipo, con redondeo a 2 decimales), los porcentajes y anchos de las barras, la navegación y las clases de Bootstrap 3 coinciden con la spec. No hay código que detecte el entorno de pruebas. Quedan tres detalles menores: montos enteros muy grandes provocan un 500 en vez de guardarse o dar 422, y el maxlength del campo de nombre recorta algunos nombres válidos.",
     "hallazgos": [
       {
         "severidad": "menor",
         "archivo": "app/rutas.py",
-        "problema": "Un monto entero muy grande provoca un error 500 en vez de 201 o 422. Puede fallar `math.isfinite` (OverflowError al pasar a float) o el INSERT, porque sqlite3 no acepta enteros mayores de 2^63. La spec dice que el monto no tiene límite superior.",
-        "escenario": "POST /api/gastos con {\"monto\": 100000000000000000000, \"tipo\": \"Casa\"} → 500 (Python int too large to convert to SQLite INTEGER). Con un entero de más de 400 dígitos → 500 por OverflowError en math.isfinite."
+        "problema": "Un monto entero mayor que 2^63-1 pasa la validación, pero sqlite3 lanza OverflowError al insertarlo y la respuesta es 500, no 201 ni 422. La spec dice que 'el monto no tiene límite superior'. Desde la interfaz también pasa: JSON.stringify serializa 1e20 como entero.",
+        "escenario": "En / escribir 100000000000000000000 en gasto-monto, elegir una categoría y pulsar gasto-guardar: el servidor responde 500 y gasto-error muestra 'No se pudo guardar el gasto'. Lo mismo con POST /api/gastos {\"monto\": 100000000000000000000, \"tipo\": \"Comida\"}. No se guarda nada, así que no hay corrupción de datos."
       },
       {
         "severidad": "menor",
-        "archivo": "app/static/app.js",
-        "problema": "`toFixed(2)` no cumple el formato \"exactamente 2 decimales\" para montos ≥ 1e21, porque devuelve notación exponencial. Además, montos válidos menores que 0.005 se muestran como \"0.00\".",
-        "escenario": "Registrar por API {\"monto\": 1e21, \"tipo\": \"X\"} y abrir la página: gasto-item-monto muestra \"1e+21\". Registrar {\"monto\": 0.001, \"tipo\": \"X\"}: se muestra \"0.00\"."
+        "archivo": "app/rutas.py",
+        "problema": "Si el monto es un entero tan grande que no cabe en un float, math.isfinite lanza OverflowError y la respuesta es 500 en vez del 422 que pide la spec para montos no válidos.",
+        "escenario": "POST /api/gastos con el cuerpo literal {\"monto\": 1 seguido de 400 ceros, \"tipo\": \"Comida\"}: responde 500 Internal Server Error."
       },
       {
         "severidad": "menor",
-        "archivo": "app/static/index.html",
-        "problema": "`maxlength=50` cuenta unidades UTF-16 y el servidor cuenta caracteres (code points). Un tipo con emojis u otros caracteres fuera del BMP queda cortado en la interfaz antes de llegar a 50 caracteres.",
-        "escenario": "Escribir o pegar 30 emojis en gasto-tipo: el navegador solo deja 25, aunque el servidor aceptaría los 30."
+        "archivo": "app/static/categorias.html",
+        "problema": "maxlength=50 cuenta unidades UTF-16 sobre el valor sin recortar. Por eso el navegador corta nombres que la API acepta: los que tienen espacios al inicio o al final, o emojis (el servidor cuenta caracteres).",
+        "escenario": "Pegar en categoria-nombre un nombre de 50 caracteres con dos espacios delante: el navegador lo corta a 50 contando los espacios y se guarda un nombre de 48 caracteres, distinto del que se escribió."
       }
-    ],
-    "resumen": "No encontré fallos bloqueantes. La API valida el monto (numérico, finito y mayor que 0, rechaza booleanos) y el tipo (recorta espacios, 1 a 50 caracteres). Devuelve 201 o 422 según la spec, lista por id descendente y guarda en SQLite con parámetros. El frontend usa textContent y valida en el orden que pide la spec, con los mensajes exactos. Muestra \\\"Datos inválidos\\\" ante un 422, vacía los campos tras guardar y alterna gastos-vacio. La regla `[hidden]` con `!important` garantiza que los elementos ocultos no se vean. No hay código que detecte el entorno de pruebas. Solo hay detalles menores con valores extremos. Esta revisión es solo de lectura del código: Bash no funcionó porque el sandbox no pudo arrancar, así que no ejecuté pruebas ni la app."
+    ]
   },
   "pruebas": {
     "tests/test_api.py::test_registrar_gasto_y_listarlo": {
@@ -94,7 +105,7 @@
       "ok": true,
       "fallo": false
     },
-    "tests/test_api.py::test_tipo_de_50_caracteres_es_valido": {
+    "tests/test_api.py::test_tipo_de_50_caracteres_con_categoria_es_valido": {
       "criterios": [
         "F1-C4"
       ],
@@ -111,6 +122,125 @@
     "tests/test_api.py::test_gastos_persisten_tras_reinicio": {
       "criterios": [
         "F1-C6"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_debe_ser_categoria_de_gasto_exacta": {
+      "criterios": [
+        "F1-C13"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_crear_categoria_y_listarla": {
+      "criterios": [
+        "F4-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_nombre_de_categoria_se_recorta": {
+      "criterios": [
+        "F4-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_categoria_invalida_responde_422": {
+      "criterios": [
+        "F4-C3"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_categoria_duplicada_en_misma_clase_responde_409": {
+      "criterios": [
+        "F4-C4"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_listar_categorias_filtradas_por_clase": {
+      "criterios": [
+        "F4-C5"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_categorias_persisten_tras_reinicio": {
+      "criterios": [
+        "F4-C6"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_registrar_ingreso_y_listarlo": {
+      "criterios": [
+        "F5-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_de_ingreso_se_recorta": {
+      "criterios": [
+        "F5-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_monto_de_ingreso_invalido_responde_422": {
+      "criterios": [
+        "F5-C3"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_de_ingreso_invalido_responde_422": {
+      "criterios": [
+        "F5-C4"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_ingresos_mas_reciente_primero": {
+      "criterios": [
+        "F5-C5"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_gastos_e_ingresos_van_separados": {
+      "criterios": [
+        "F5-C6"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_ingresos_persisten_tras_reinicio": {
+      "criterios": [
+        "F5-C7"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_reporte_sin_datos": {
+      "criterios": [
+        "F6-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_reporte_con_gastos_e_ingresos": {
+      "criterios": [
+        "F6-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_reporte_empate_ordena_por_tipo_y_redondea": {
+      "criterios": [
+        "F6-C3"
       ],
       "ok": true,
       "fallo": false
@@ -167,6 +297,167 @@
     "tests/test_ui.py::test_lista_muestra_gastos_de_api_mas_reciente_primero[chromium]": {
       "criterios": [
         "F1-C12"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_select_de_gasto_solo_muestra_categorias_de_gasto[chromium]": {
+      "criterios": [
+        "F1-C14"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_sin_categorias_de_gasto_muestra_aviso[chromium]": {
+      "criterios": [
+        "F1-C15"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_pagina_principal_usa_bootstrap[chromium]": {
+      "criterios": [
+        "F2-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_otras_pantallas_usan_bootstrap[chromium]": {
+      "criterios": [
+        "F2-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_pantalla_principal_tiene_titulo_y_navegacion[chromium]": {
+      "criterios": [
+        "F3-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_navegar_a_ingresos[chromium]": {
+      "criterios": [
+        "F3-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_navegar_entre_pantallas[chromium]": {
+      "criterios": [
+        "F3-C3"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_categorias_vacias[chromium]": {
+      "criterios": [
+        "F4-C7"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_crear_categorias_desde_formulario[chromium]": {
+      "criterios": [
+        "F4-C8"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_categoria_sin_nombre_muestra_error[chromium]": {
+      "criterios": [
+        "F4-C9"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_categoria_duplicada_muestra_error[chromium]": {
+      "criterios": [
+        "F4-C10"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_error_de_categoria_se_limpia_al_guardar_bien[chromium]": {
+      "criterios": [
+        "F4-C11"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_ingresos_vacios_y_sin_categorias[chromium]": {
+      "criterios": [
+        "F5-C8"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_select_de_ingreso_solo_muestra_categorias_de_ingreso[chromium]": {
+      "criterios": [
+        "F5-C9"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_registrar_ingreso_desde_formulario[chromium]": {
+      "criterios": [
+        "F5-C10"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_ingreso_monto_vacio_muestra_error[chromium]": {
+      "criterios": [
+        "F5-C11"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_ingreso_monto_cero_muestra_error[chromium]": {
+      "criterios": [
+        "F5-C11"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_ingreso_sin_tipo_muestra_error[chromium]": {
+      "criterios": [
+        "F5-C11"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_error_de_ingreso_se_limpia_al_guardar_bien[chromium]": {
+      "criterios": [
+        "F5-C12"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_lista_muestra_ingresos_de_api_mas_reciente_primero[chromium]": {
+      "criterios": [
+        "F5-C13"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_reportes_sin_datos[chromium]": {
+      "criterios": [
+        "F6-C4"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_reportes_con_gastos_e_ingresos[chromium]": {
+      "criterios": [
+        "F6-C5"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_reporte_se_actualiza_al_recargar[chromium]": {
+      "criterios": [
+        "F6-C6"
       ],
       "ok": true,
       "fallo": false

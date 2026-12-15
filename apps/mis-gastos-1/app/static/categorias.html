@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Categorías · Mis Gastos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+    <div class="container">
+      <div class="navbar-header">
+        <a class="navbar-brand" href="/">Mis Gastos</a>
+      </div>
+      <ul class="nav navbar-nav">
+        <li><a href="/" data-testid="nav-gastos">Gastos</a></li>
+        <li><a href="/ingresos.html" data-testid="nav-ingresos">Ingresos</a></li>
+        <li class="active"><a href="/categorias.html" data-testid="nav-categorias" aria-current="page">Categorías</a></li>
+        <li><a href="/reportes.html" data-testid="nav-reportes">Reportes</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container contenido">
+    <header class="cabecera">
+      <h1 data-testid="pantalla-titulo">Categorías</h1>
+      <p class="subtitulo">Crea las categorías que usarás para clasificar gastos e ingresos.</p>
+    </header>
+
+    <section class="panel panel-default" aria-labelledby="titulo-nueva">
+      <div class="panel-heading">
+        <h2 id="titulo-nueva" class="panel-title">Nueva categoría</h2>
+      </div>
+      <div class="panel-body">
+        <form id="form-categoria" class="formulario formulario-categoria" novalidate>
+          <div class="form-group">
+            <label for="categoria-nombre" class="control-label">Nombre</label>
+            <input id="categoria-nombre" data-testid="categoria-nombre" class="form-control"
+                   type="text" maxlength="50" placeholder="Ej.: Comida, Sueldo, Efectivo…"
+                   autocomplete="off" aria-describedby="categoria-error">
+          </div>
+          <div class="form-group">
+            <label for="categoria-clase" class="control-label">Clase</label>
+            <select id="categoria-clase" data-testid="categoria-clase" class="form-control">
+              <option value="gasto" selected>Gasto</option>
+              <option value="ingreso">Ingreso</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <button id="categoria-guardar" data-testid="categoria-guardar" type="submit"
+                    class="btn btn-primary boton">Guardar categoría</button>
+          </div>
+        </form>
+        <p id="categoria-error" data-testid="categoria-error" class="alert alert-danger error" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <div class="row">
+      <div class="col-sm-6">
+        <section class="panel panel-default" aria-labelledby="titulo-cat-gastos">
+          <div class="panel-heading">
+            <h2 id="titulo-cat-gastos" class="panel-title">Categorías de gastos</h2>
+          </div>
+          <div class="panel-body">
+            <p data-testid="categorias-gasto-vacio" class="vacio" hidden>Aún no hay categorías de gastos</p>
+            <ul data-testid="categorias-gasto-lista" class="list-group lista"></ul>
+          </div>
+        </section>
+      </div>
+      <div class="col-sm-6">
+        <section class="panel panel-default" aria-labelledby="titulo-cat-ingresos">
+          <div class="panel-heading">
+            <h2 id="titulo-cat-ingresos" class="panel-title">Categorías de ingresos</h2>
+          </div>
+          <div class="panel-body">
+            <p data-testid="categorias-ingreso-vacio" class="vacio" hidden>Aún no hay categorías de ingresos</p>
+            <ul data-testid="categorias-ingreso-lista" class="list-group lista"></ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="/categorias.js" type="module"></script>
+</body>
+</html>

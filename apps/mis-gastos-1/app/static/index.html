@@ -3,45 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mis Gastos</title>
+  <title>Gastos · Mis Gastos</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main id="app" class="contenedor">
+  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+    <div class="container">
+      <div class="navbar-header">
+        <a class="navbar-brand" href="/">Mis Gastos</a>
+      </div>
+      <ul class="nav navbar-nav">
+        <li class="active"><a href="/" data-testid="nav-gastos" aria-current="page">Gastos</a></li>
+        <li><a href="/ingresos.html" data-testid="nav-ingresos">Ingresos</a></li>
+        <li><a href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
+        <li><a href="/reportes.html" data-testid="nav-reportes">Reportes</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container contenido">
     <header class="cabecera">
-      <h1>Mis Gastos</h1>
+      <h1 data-testid="pantalla-titulo">Gastos</h1>
       <p class="subtitulo">Anota cuánto gastaste y en qué.</p>
     </header>
 
-    <section class="tarjeta" aria-labelledby="titulo-nuevo">
-      <h2 id="titulo-nuevo">Nuevo gasto</h2>
-      <form id="form-gasto" class="formulario" novalidate>
-        <div class="campo">
-          <label for="gasto-monto">Monto</label>
-          <input id="gasto-monto" data-testid="gasto-monto" type="number" step="0.01"
-                 inputmode="decimal" placeholder="0.00" autocomplete="off"
-                 aria-describedby="gasto-error">
-        </div>
-        <div class="campo">
-          <label for="gasto-tipo">Tipo de gasto</label>
-          <input id="gasto-tipo" data-testid="gasto-tipo" type="text" maxlength="50"
-                 placeholder="Ej.: Comida, Transporte…" autocomplete="off"
-                 aria-describedby="gasto-error">
-        </div>
-        <button id="gasto-guardar" data-testid="gasto-guardar" type="submit" class="boton">
-          Guardar gasto
-        </button>
-      </form>
-      <p id="gasto-error" data-testid="gasto-error" class="error" role="alert" hidden></p>
+    <section class="panel panel-default" aria-labelledby="titulo-nuevo">
+      <div class="panel-heading">
+        <h2 id="titulo-nuevo" class="panel-title">Nuevo gasto</h2>
+      </div>
+      <div class="panel-body">
+        <p data-testid="gasto-sin-categorias" class="alert alert-info aviso" hidden>Primero crea una categoría de gastos en <a href="/categorias.html" class="alert-link">Categorías</a></p>
+        <form id="form-gasto" class="formulario" novalidate>
+          <div class="form-group">
+            <label for="gasto-monto" class="control-label">Monto</label>
+            <input id="gasto-monto" data-testid="gasto-monto" class="form-control" type="number"
+                   step="0.01" inputmode="decimal" placeholder="0.00" autocomplete="off"
+                   aria-describedby="gasto-error">
+          </div>
+          <div class="form-group">
+            <label for="gasto-tipo" class="control-label">Tipo de gasto</label>
+            <select id="gasto-tipo" data-testid="gasto-tipo" class="form-control"
+                    aria-describedby="gasto-error">
+              <option value="">Elige una categoría</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <button id="gasto-guardar" data-testid="gasto-guardar" type="submit"
+                    class="btn btn-primary boton">Guardar gasto</button>
+          </div>
+        </form>
+        <p id="gasto-error" data-testid="gasto-error" class="alert alert-danger error" role="alert" hidden></p>
+      </div>
     </section>
 
-    <section class="tarjeta" aria-labelledby="titulo-lista">
-      <h2 id="titulo-lista">Gastos registrados</h2>
-      <p data-testid="gastos-vacio" class="vacio" hidden>Aún no hay gastos registrados</p>
-      <ul data-testid="gastos-lista" class="lista"></ul>
+    <section class="panel panel-default" aria-labelledby="titulo-lista">
+      <div class="panel-heading">
+        <h2 id="titulo-lista" class="panel-title">Gastos registrados</h2>
+      </div>
+      <div class="panel-body">
+        <p data-testid="gastos-vacio" class="vacio" hidden>Aún no hay gastos registrados</p>
+        <ul data-testid="gastos-lista" class="list-group lista"></ul>
+      </div>
     </section>
   </main>
-  <script src="app.js" type="module"></script>
+  <script src="/app.js" type="module"></script>
 </body>
 </html>

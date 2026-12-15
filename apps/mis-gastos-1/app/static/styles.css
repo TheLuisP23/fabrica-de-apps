@@ -1,37 +1,71 @@
+/* Ajustes sobre Bootstrap 3. No se redefinen los colores de .btn-primary. */
+
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --fondo: #f4f6f8;
-  --tarjeta: #ffffff;
   --texto: #1c2430;
   --suave: #4f5b6b;
-  --borde: #c9d1db;
-  --primario: #1f5fbf;
-  --primario-oscuro: #174a96;
-  --error: #b3261e;
-  --error-fondo: #fdecea;
+  --borde: #dde3ea;
   --foco: #f5a300;
-  color: var(--texto);
+}
+
+body {
   background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
   line-height: 1.5;
 }
 
-* { box-sizing: border-box; }
-
-body { margin: 0; }
-
 [hidden] { display: none !important; }
 
-.contenedor {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+/* ------------------------------------------------------------ Navegación */
+
+.navbar-default {
+  background: #ffffff;
+  border-color: #e1e6ec;
+  box-shadow: 0 1px 3px rgba(20, 30, 50, 0.06);
 }
 
-.cabecera { margin-bottom: 1.5rem; }
+.navbar-default .navbar-brand {
+  color: var(--texto);
+  font-weight: 700;
+}
 
-h1 {
+/* Enlaces siempre visibles y en línea, también en el móvil (sin menú colapsable). */
+.navbar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.navbar-nav > li { float: none; }
+
+.navbar-default .navbar-nav > li > a {
+  color: #4a4a4a; /* más contraste que el #777 por defecto */
+  font-weight: 600;
+}
+
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .active > a:hover,
+.navbar-default .navbar-nav > .active > a:focus {
+  color: #1d4f7c;
+  background: #e8f0f8;
+  box-shadow: inset 0 -3px 0 #337ab7;
+}
+
+/* ------------------------------------------------------------- Estructura */
+
+.contenido {
+  max-width: 60rem;
+  padding-bottom: 3rem;
+}
+
+.cabecera { margin: 0.5rem 0 1.5rem; }
+
+.cabecera h1 {
   margin: 0;
   font-size: 2rem;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -40,19 +74,24 @@ h1 {
   color: var(--suave);
 }
 
-h2 {
-  margin: 0 0 1rem;
-  font-size: 1.2rem;
-}
-
-.tarjeta {
-  background: var(--tarjeta);
-  border: 1px solid #e1e6ec;
-  border-radius: 12px;
-  padding: 1.25rem;
-  margin-bottom: 1.25rem;
+.panel {
+  border-color: #e1e6ec;
+  border-radius: 8px;
   box-shadow: 0 1px 3px rgba(20, 30, 50, 0.06);
 }
+
+.panel-default > .panel-heading {
+  background: #fafbfc;
+  border-color: #e8ecf1;
+  border-radius: 8px 8px 0 0;
+}
+
+.panel-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------ Formularios */
 
 .formulario {
   display: grid;
@@ -61,89 +100,55 @@ h2 {
   align-items: end;
 }
 
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
+.formulario .form-group { margin-bottom: 0; }
 
-label {
-  font-weight: 600;
-  font-size: 0.95rem;
-}
+.control-label { font-weight: 600; }
 
-input {
-  font: inherit;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--borde);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--texto);
-  min-height: 2.75rem;
-  width: 100%;
-}
+.form-control { height: 40px; }
 
-input[aria-invalid="true"] { border-color: var(--error); }
+.boton { min-height: 40px; font-weight: 600; }
 
-.boton {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.6rem 1.1rem;
-  min-height: 2.75rem;
-  border: none;
-  border-radius: 8px;
-  background: var(--primario);
-  color: #fff;
-  cursor: pointer;
-}
+.form-control[aria-invalid="true"] { border-color: #a94442; }
 
-.boton:hover { background: var(--primario-oscuro); }
-.boton:disabled { opacity: 0.7; cursor: progress; }
-
-input:focus-visible,
-.boton:focus-visible {
+/* Foco bien visible para teclado en enlaces, campos y botones. */
+a:focus-visible,
+.btn:focus-visible,
+.form-control:focus-visible {
   outline: 3px solid var(--foco);
   outline-offset: 2px;
 }
 
+.aviso { margin-bottom: 1rem; }
+
 .error {
-  margin: 0.9rem 0 0;
-  padding: 0.6rem 0.8rem;
-  border-radius: 8px;
-  background: var(--error-fondo);
-  color: var(--error);
+  margin: 1rem 0 0;
   font-weight: 600;
 }
+
+/* ---------------------------------------------------------------- Listas */
 
 .vacio {
   margin: 0;
   padding: 1.5rem 1rem;
   text-align: center;
   color: var(--suave);
-  border: 2px dashed #dde3ea;
-  border-radius: 10px;
+  border: 2px dashed var(--borde);
+  border-radius: 8px;
 }
 
-.lista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
+.lista { margin-bottom: 0; }
+
+.lista:empty { display: none; }
 
 .item {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 1rem;
-  padding: 0.75rem 0.25rem;
-  border-bottom: 1px solid #e8ecf1;
 }
 
-.item:last-child { border-bottom: none; }
-
-.item-tipo {
-  overflow-wrap: anywhere;
-}
+.item-tipo,
+.item-categoria { overflow-wrap: anywhere; }
 
 .item-monto {
   font-weight: 700;
@@ -151,9 +156,59 @@ input:focus-visible,
   white-space: nowrap;
 }
 
-@media (max-width: 560px) {
-  .contenedor { padding-top: 1.25rem; }
-  h1 { font-size: 1.6rem; }
+/* -------------------------------------------------------------- Reportes */
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 1rem;
+  color: var(--suave);
+  font-weight: 600;
+}
+
+.total-cifra {
+  color: var(--texto);
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fila-reporte + .fila-reporte { margin-top: 0.75rem; }
+
+.fila-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 0.3rem;
+}
+
+.fila-categoria {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fila-cifras {
+  display: inline-flex;
+  gap: 0.6rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fila-porcentaje {
+  min-width: 3rem;
+  text-align: right;
+  color: var(--suave);
+}
+
+.fila-reporte .progress { margin-bottom: 0; height: 14px; }
+
+/* ----------------------------------------------------------------- Móvil */
+
+@media (max-width: 600px) {
+  .cabecera h1 { font-size: 1.6rem; }
   .formulario { grid-template-columns: 1fr; }
   .boton { width: 100%; }
+  .navbar-default .navbar-nav > li > a { padding: 10px 12px; }
 }

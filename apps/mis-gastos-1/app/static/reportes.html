@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reportes · Mis Gastos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+    <div class="container">
+      <div class="navbar-header">
+        <a class="navbar-brand" href="/">Mis Gastos</a>
+      </div>
+      <ul class="nav navbar-nav">
+        <li><a href="/" data-testid="nav-gastos">Gastos</a></li>
+        <li><a href="/ingresos.html" data-testid="nav-ingresos">Ingresos</a></li>
+        <li><a href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
+        <li class="active"><a href="/reportes.html" data-testid="nav-reportes" aria-current="page">Reportes</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="container contenido">
+    <header class="cabecera">
+      <h1 data-testid="pantalla-titulo">Reportes</h1>
+      <p class="subtitulo">En qué gastas y de dónde viene tu dinero, por categoría.</p>
+    </header>
+
+    <p id="reportes-error" class="alert alert-danger error" role="alert" hidden></p>
+
+    <div class="row">
+      <div class="col-md-6">
+        <section class="panel panel-default" aria-labelledby="titulo-rep-gastos">
+          <div class="panel-heading">
+            <h2 id="titulo-rep-gastos" class="panel-title">Gastos por categoría</h2>
+          </div>
+          <div class="panel-body">
+            <p class="total">Total <span data-testid="reporte-gastos-total" class="total-cifra">0.00</span></p>
+            <p data-testid="reporte-gastos-vacio" class="vacio" hidden>No hay gastos para mostrar</p>
+            <div data-testid="reporte-gastos-grafico" class="grafico"></div>
+          </div>
+        </section>
+      </div>
+      <div class="col-md-6">
+        <section class="panel panel-default" aria-labelledby="titulo-rep-ingresos">
+          <div class="panel-heading">
+            <h2 id="titulo-rep-ingresos" class="panel-title">Ingresos por categoría</h2>
+          </div>
+          <div class="panel-body">
+            <p class="total">Total <span data-testid="reporte-ingresos-total" class="total-cifra">0.00</span></p>
+            <p data-testid="reporte-ingresos-vacio" class="vacio" hidden>No hay ingresos para mostrar</p>
+            <div data-testid="reporte-ingresos-grafico" class="grafico"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="/reportes.js" type="module"></script>
+</body>
+</html>
