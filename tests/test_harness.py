@@ -430,3 +430,16 @@ def test_bootstrap_local_funciona_y_sale_de_la_plantilla(base, tmp_path, page):
     assert page.evaluate("getComputedStyle(document.querySelector('.btn')).backgroundColor") == "rgb(51, 122, 183)"
     assert page.evaluate("$.fn.modal.Constructor.VERSION") == "3.4.1"
     assert page.evaluate("document.fonts.load('12px \\'Glyphicons Halflings\\'').then(f => f.length)") == 1
+
+
+def test_bootstrap5_local_funciona(trabajo, page):
+    assert c.analizar_estatico(trabajo) == []
+    web = trabajo / "app" / "static"
+    (web / "prueba.html").write_text(
+        '<!doctype html><link rel="stylesheet" href="vendor/bootstrap5/css/bootstrap.min.css">'
+        '<button class="btn btn-primary">x</button>'
+        '<script src="vendor/bootstrap5/js/bootstrap.bundle.min.js"></script>', encoding="utf-8",
+    )
+    page.goto((web / "prueba.html").as_uri())
+    assert page.evaluate("getComputedStyle(document.querySelector('.btn')).backgroundColor") == "rgb(13, 110, 253)"
+    assert page.evaluate("bootstrap.Modal.VERSION") == "5.3.9"

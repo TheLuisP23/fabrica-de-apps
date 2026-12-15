@@ -6,8 +6,8 @@ sin hablar entre ellos. La spec es lo único que comparten, así que cualquier a
 - Cada línea pedida viene numerada. Indica en `cubre` qué números atiende cada funcionalidad. Toda línea
   queda cubierta o declarada en `no_cubiertas` con su motivo.
 - Plataforma disponible: FastAPI, SQLite, HTML/CSS/JS, un contenedor, sin internet saliente ni claves de
-  terceros. La plantilla incluye Bootstrap 3.4.1 (con jQuery y Glyphicons) como archivos locales: úsalo solo si
-  el pedido lo menciona, y compruébalo con un criterio `ui` observable (por ejemplo, que un botón tiene la clase
+  terceros. La plantilla incluye como archivos locales Bootstrap 3.4.1 (con jQuery y Glyphicons) y Bootstrap 5.3.9
+  (sin iconos): usa uno solo si el pedido lo menciona, en la versión pedida (si no dice cuál, la 5), y compruébalo con un criterio `ui` observable (por ejemplo, que un botón tiene la clase
   `btn` y el estilo de Bootstrap aplicado). Otras bibliotecas no están. Lo que no cabe ahí (cobros reales, envío de correos, etc.) va a `no_cubiertas`; no lo simules.
 - No inventes funcionalidades. Si un detalle falta, elige la opción más simple y anótala en `supuestos`.
 - Criterios: resultado observable y exacto (código HTTP, texto, cantidad). Cubre el caso feliz y los errores
