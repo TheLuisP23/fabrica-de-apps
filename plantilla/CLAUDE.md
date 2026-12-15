@@ -17,6 +17,10 @@ Trabajas sin supervisión humana dentro de una fábrica automática: nadie respo
 - El frontend no carga nada de internet (ni CDN, ni fuentes): la app debe funcionar aislada.
 - SQL siempre con parámetros (`?`). Al mostrar texto del usuario en HTML usa `textContent`.
 - Interfaz y mensajes en el idioma de la spec.
+- Base de datos: en una app nueva, todas las tablas van en `app/esquema.sql`. Si estás modificando una app en uso,
+  ese archivo está congelado y los cambios van en `app/migraciones/001.sql`, `002.sql`... (la siguiente libre).
+  `app/db.py` aplica cada migración una sola vez y dentro de una transacción: no escribas `BEGIN` ni `COMMIT`.
+  Las migraciones agregan; nunca borran tablas ni filas.
 
 ## Comandos
 

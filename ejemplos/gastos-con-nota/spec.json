@@ -1,0 +1,271 @@
+{
+  "nombre": "Control de gastos",
+  "slug": "gastos",
+  "resumen": "Registro personal de gastos con total y filtro por categoría.",
+  "funcionalidades": [
+    {
+      "id": "F1",
+      "cubre": [
+        1
+      ],
+      "titulo": "Registrar gasto",
+      "historia": "Como usuario quiero registrar un gasto para llevar el control.",
+      "criterios": [
+        {
+          "id": "F1-C1",
+          "via": "api",
+          "dado": "una descripción, un monto mayor que 0 y una categoría válida",
+          "cuando": "se envía POST /api/gastos",
+          "entonces": "responde 201 con el gasto, su nota y su id"
+        },
+        {
+          "id": "F1-C2",
+          "via": "api",
+          "dado": "un monto de 0, una descripción vacía o una categoría desconocida",
+          "cuando": "se envía POST /api/gastos",
+          "entonces": "responde 422 y no guarda nada"
+        },
+        {
+          "id": "F1-C3",
+          "via": "ui",
+          "dado": "el formulario completo",
+          "cuando": "se pulsa Agregar",
+          "entonces": "el gasto aparece en la lista y el formulario queda vacío"
+        },
+        {
+          "id": "F1-C4",
+          "via": "ui",
+          "dado": "el formulario sin descripción",
+          "cuando": "se pulsa Agregar",
+          "entonces": "se muestra un mensaje de error"
+        }
+      ]
+    },
+    {
+      "id": "F2",
+      "cubre": [
+        2
+      ],
+      "titulo": "Lista y total",
+      "historia": "Como usuario quiero ver mis gastos y el total para saber cuánto llevo.",
+      "criterios": [
+        {
+          "id": "F2-C1",
+          "via": "api",
+          "dado": "gastos de 10.50 y 4.50",
+          "cuando": "se pide GET /api/gastos",
+          "entonces": "devuelve ambos, el más reciente primero, y total 15.0"
+        },
+        {
+          "id": "F2-C2",
+          "via": "ui",
+          "dado": "gastos de 10.50 y 4.50",
+          "cuando": "se abre la aplicación",
+          "entonces": "se ven ambos y el total muestra 15.00"
+        },
+        {
+          "id": "F2-C3",
+          "via": "api",
+          "dado": "un gasto guardado",
+          "cuando": "se reinicia el servidor",
+          "entonces": "el gasto sigue en la lista"
+        }
+      ]
+    },
+    {
+      "id": "F3",
+      "cubre": [
+        3
+      ],
+      "titulo": "Filtrar",
+      "historia": "Como usuario quiero filtrar por categoría para analizar mis gastos.",
+      "criterios": [
+        {
+          "id": "F3-C1",
+          "via": "ui",
+          "dado": "un gasto de comida y otro de transporte",
+          "cuando": "se elige transporte en el filtro",
+          "entonces": "solo se ve el de transporte y el total corresponde a ese gasto"
+        }
+      ]
+    },
+    {
+      "id": "F4",
+      "cubre": [
+        4
+      ],
+      "titulo": "Eliminar",
+      "historia": "Como usuario quiero eliminar un gasto para corregir errores.",
+      "criterios": [
+        {
+          "id": "F4-C1",
+          "via": "ui",
+          "dado": "un gasto en la lista",
+          "cuando": "se pulsa Eliminar",
+          "entonces": "desaparece de la lista"
+        },
+        {
+          "id": "F4-C2",
+          "via": "api",
+          "dado": "un id inexistente",
+          "cuando": "se envía DELETE /api/gastos/999",
+          "entonces": "responde 404"
+        }
+      ]
+    },
+    {
+      "id": "F5",
+      "cubre": [
+        6
+      ],
+      "titulo": "Nota",
+      "historia": "Como usuario quiero anotar un detalle en un gasto para recordarlo.",
+      "criterios": [
+        {
+          "id": "F5-C1",
+          "via": "api",
+          "dado": "un gasto con nota y otro sin nota",
+          "cuando": "se pide GET /api/gastos",
+          "entonces": "el primero devuelve su nota y el segundo una nota vacía"
+        },
+        {
+          "id": "F5-C2",
+          "via": "ui",
+          "dado": "el formulario con una nota",
+          "cuando": "se pulsa Agregar",
+          "entonces": "la nota se ve en la lista"
+        }
+      ]
+    }
+  ],
+  "no_cubiertas": [
+    {
+      "numero": 5,
+      "motivo": "La plataforma no tiene servicio de envío de correos."
+    }
+  ],
+  "entidades": [
+    {
+      "nombre": "gasto",
+      "campos": [
+        {
+          "nombre": "id",
+          "tipo": "entero",
+          "reglas": "autogenerado"
+        },
+        {
+          "nombre": "descripcion",
+          "tipo": "texto",
+          "reglas": "1 a 100 caracteres"
+        },
+        {
+          "nombre": "monto",
+          "tipo": "decimal",
+          "reglas": "mayor que 0, dos decimales"
+        },
+        {
+          "nombre": "categoria",
+          "tipo": "texto",
+          "reglas": "comida, transporte u otros"
+        },
+        {
+          "nombre": "nota",
+          "tipo": "texto",
+          "reglas": "opcional, hasta 200 caracteres; vacía por defecto"
+        }
+      ]
+    }
+  ],
+  "endpoints": [
+    {
+      "metodo": "POST",
+      "ruta": "/api/gastos",
+      "proposito": "Crear un gasto",
+      "entrada": "{\"descripcion\": \"Almuerzo\", \"monto\": 10.5, \"categoria\": \"comida\"}",
+      "respuesta": "201 {\"id\": 1, \"descripcion\": \"Almuerzo\", \"monto\": 10.5, \"categoria\": \"comida\"}",
+      "errores": "422 si los datos no son válidos"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/api/gastos",
+      "proposito": "Listar gastos",
+      "entrada": "categoria (opcional, en la URL)",
+      "respuesta": "200 {\"gastos\": [...], \"total\": 15.0}",
+      "errores": "422 si la categoría no existe"
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/api/gastos/{id}",
+      "proposito": "Eliminar un gasto",
+      "entrada": "ninguna",
+      "respuesta": "204 sin cuerpo",
+      "errores": "404 si no existe"
+    }
+  ],
+  "ui": [
+    {
+      "testid": "descripcion",
+      "elemento": "input",
+      "comportamiento": "Descripción del gasto"
+    },
+    {
+      "testid": "monto",
+      "elemento": "input",
+      "comportamiento": "Monto del gasto"
+    },
+    {
+      "testid": "categoria",
+      "elemento": "select",
+      "comportamiento": "Categoría del gasto"
+    },
+    {
+      "testid": "agregar",
+      "elemento": "button",
+      "comportamiento": "Guarda el gasto"
+    },
+    {
+      "testid": "error",
+      "elemento": "p",
+      "comportamiento": "Mensaje de error; oculto si no hay"
+    },
+    {
+      "testid": "filtro",
+      "elemento": "select",
+      "comportamiento": "Filtra por categoría; valor vacío = todas"
+    },
+    {
+      "testid": "gasto",
+      "elemento": "li, uno por gasto",
+      "comportamiento": "Muestra descripción, categoría y monto"
+    },
+    {
+      "testid": "eliminar",
+      "elemento": "button, uno por gasto",
+      "comportamiento": "Elimina ese gasto"
+    },
+    {
+      "testid": "total",
+      "elemento": "output",
+      "comportamiento": "Total de los gastos visibles con dos decimales"
+    },
+    {
+      "testid": "nota",
+      "elemento": "input",
+      "comportamiento": "Nota opcional"
+    }
+  ],
+  "fuera_de_alcance": [
+    "Usuarios e inicio de sesión",
+    "Editar gastos"
+  ],
+  "supuestos": [
+    "Una sola moneda",
+    "Todas las personas con la URL comparten la misma lista"
+  ],
+  "criterios_reemplazados": [
+    {
+      "id": "F1-C1",
+      "motivo": "La respuesta ahora incluye la nota."
+    }
+  ]
+}

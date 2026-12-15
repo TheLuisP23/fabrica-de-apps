@@ -28,6 +28,19 @@ Antes de programar, las pruebas corren contra la plantilla vacía y **todas** de
 pasa no comprueba nada. Para que un «si no existe, responde 404» no pase por casualidad, en esa fase las rutas
 sin implementar responden 501 (`plantilla/app/main.py`).
 
+### Modificar sin romper
+
+Una modificación pasa por las mismas etapas, con la versión desplegada como punto de partida:
+
+| Riesgo | Control |
+|---|---|
+| La IA cambia algo que nadie pidió | `validar_continuidad`: todo criterio alterado debe declararse con su motivo |
+| Se debilita una prueba para que pase | `validar_conservadas`: las pruebas de lo que no cambia se comparan con las anteriores |
+| La prueba nueva no comprueba nada | Fase roja contra la versión anterior: lo nuevo falla y lo demás pasa |
+| El código nuevo no entiende los datos viejos | `probar_migracion.py` arranca la versión nueva sobre bases de la anterior y cuenta filas |
+| Se edita un esquema ya aplicado | `esquema.sql` y las migraciones existentes quedan congelados |
+| Dos cambios simultáneos se pisan | `concurrency` por app, y cada ejecución parte de lo último de `main` |
+
 ### Cómo se ejecuta un agente
 
 `harness/agentes.py` llama a Claude Code sin interfaz (`claude -p`) con:
@@ -66,8 +79,9 @@ repositorio en la rama `main`. Desde julio de 2026 los repositorios nuevos lleva
 **Sin SSH.** El puerto 22 no está abierto. GitHub solo puede ejecutar un documento SSM concreto
 (`infra/gestionar.sh`), con parámetros validados por expresión regular. No puede ejecutar comandos libres.
 
-**Cambio de versión seguro.** El contenedor nuevo arranca junto al anterior. Caddy cambia el tráfico cuando el
-nuevo está sano; si no lo está, se elimina y la versión anterior sigue atendiendo.
+**Cambio de versión seguro.** Se detiene la versión anterior, se copia su base y arranca la nueva, que puede migrarla.
+Si no queda sana, vuelven la base copiada y la versión anterior. Se prefirió una pausa de segundos a tener dos
+versiones escribiendo en la misma base. La copia cubre ese momento: no reemplaza a un respaldo periódico.
 
 **Contenedores restringidos.** Usuario sin privilegios, disco de solo lectura, 256 MB, sin capacidades de Linux
 y sin acceso a las credenciales del servidor (IMDSv2 con un solo salto).

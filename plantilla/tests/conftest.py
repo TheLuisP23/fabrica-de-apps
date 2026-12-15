@@ -7,6 +7,7 @@ base de datos vacía y la usa por HTTP o con un navegador, como lo haría una pe
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -76,6 +77,13 @@ def servidor(tmp_path):
     s.iniciar()
     yield s
     s.detener()
+    # El harness guarda estas bases para comprobar que la versión siguiente sabe leerlas.
+    if destino := os.environ.get("HARNESS_GUARDAR_BD"):
+        copia = Path(destino) / f"{s.puerto}-{time.time_ns()}.db"
+        origen_con, copia_con = sqlite3.connect(s.bd), sqlite3.connect(copia)
+        origen_con.backup(copia_con)
+        origen_con.close()
+        copia_con.close()
 
 
 @pytest.fixture

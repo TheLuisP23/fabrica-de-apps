@@ -86,8 +86,8 @@ def test_fase_roja_rechaza_pruebas_que_pasan_sin_aplicacion(trabajo, spec):
         encoding="utf-8",
     )
     errores = " ".join(c.fase_roja(trabajo, spec))
-    assert "F1-C1 pasa con la aplicación vacía" in errores
-    assert "F4-C2 pasa" not in errores  # sin implementar responde 501, no 404
+    assert "F1-C1 ya pasa con la aplicación vacía" in errores
+    assert "F4-C2 ya pasa" not in errores  # sin implementar responde 501, no 404
 
 
 # --- permisos ---
@@ -233,3 +233,80 @@ def test_fabrica_falla_si_la_app_nunca_pasa(tmp_path, monkeypatch):
     evidencia = json.loads((salida / "evidencia.json").read_text(encoding="utf-8"))
     assert not evidencia["ok"]
     assert "Arbitraje de pruebas" in {e["etapa"] for e in evidencia["etapas"]}
+
+
+# --- modificar una app existente ---
+
+CON_NOTA = RAIZ / "ejemplos" / "gastos-con-nota"
+
+
+@pytest.fixture
+def base(tmp_path, spec):
+    """Una app ya fabricada, como queda en apps/."""
+    destino = tmp_path / "base"
+    c.montar(destino)
+    for carpeta in ("app", "tests"):
+        shutil.copytree(EJEMPLO / carpeta, destino / carpeta, dirs_exist_ok=True)
+    (destino / "specs").mkdir()
+    (destino / "specs" / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+    (destino / "evidencia.json").write_text(json.dumps({"pedido": c.numerar(PEDIDO)}), encoding="utf-8")
+    return destino
+
+
+def test_continuidad_exige_declarar_lo_que_cambia(spec):
+    nueva = json.loads((CON_NOTA / "spec.json").read_text(encoding="utf-8"))
+    assert c.validar_spec(nueva, 6, c.ESQUEMA_MODIFICACION) == []
+    assert c.validar_continuidad(spec, nueva) == []
+    assert c.cambiados(spec, nueva) == {"F1-C1", "F5-C1", "F5-C2"}
+    nueva["criterios_reemplazados"] = []
+    nueva["funcionalidades"][1]["criterios"].pop()
+    nueva["slug"] = "otro"
+    errores = " ".join(c.validar_continuidad(spec, nueva))
+    assert "F1-C1 cambió" in errores and "F2-C3 cambió" in errores and "slug" in errores
+    assert "no agrega ni cambia" in c.validar_continuidad(spec, spec | {"criterios_reemplazados": []})[0]
+
+
+def test_no_se_puede_debilitar_una_prueba_que_no_cambia(base, tmp_path, spec):
+    otra = tmp_path / "otra"
+    c.montar(otra, base)
+    pruebas = otra / "tests" / "test_api.py"
+    pruebas.write_text(pruebas.read_text(encoding="utf-8").replace("== 404", "in (404, 500)"), encoding="utf-8")
+    assert "test_eliminar_inexistente" in c.validar_conservadas(base, otra, spec, {"F5-C1"})[0]
+    assert c.validar_conservadas(base, otra, spec, {"F4-C2"}) == []
+
+
+def test_modificar_conserva_datos_y_congela_el_esquema(base, tmp_path):
+    class SeEquivoca(agentes.AgenteSimulado):
+        intentos = 0
+
+        def ejecutar(self, nombre, prompt, esquema=None, sesion=None):
+            r = super().ejecutar(nombre, prompt, esquema, sesion)
+            if nombre == "implementador":
+                self.intentos += 1
+                assert self.congelados == ["app/esquema.sql"]
+                if self.intentos == 1:  # cambia el esquema en vez de migrar: solo funcionaría con una base vacía
+                    sql = self.trabajo / "app" / "esquema.sql"
+                    sql.write_text(sql.read_text().replace("TEXT NOT NULL\n", "TEXT NOT NULL, nota TEXT DEFAULT ''\n"))
+                    (self.trabajo / "app" / "migraciones" / "001.sql").unlink()
+                elif self.intentos == 2:  # migra, pero borra lo guardado
+                    with (self.trabajo / "app" / "migraciones" / "001.sql").open("a") as f:
+                        f.write("DELETE FROM gastos;\n")
+            return r
+
+    salida = tmp_path / "salida"
+    pedido = (CON_NOTA / "funcionalidades.md").read_text(encoding="utf-8")
+    assert o.fabricar(pedido, salida, lambda t: SeEquivoca(t, CON_NOTA), base) is None
+    evidencia = json.loads((salida / "evidencia.json").read_text(encoding="utf-8"))
+    etapas = [(e["etapa"], e["ok"]) for e in evidencia["etapas"]]
+    assert etapas.count(("Implementación y QA", False)) == 2
+    assert any("pierde filas de gastos" in e for etapa in evidencia["etapas"] for e in etapa["errores"])
+    assert len(evidencia["pedido"]) == 6 and len(evidencia["cambio"]) == 1
+    assert (salida / "app" / "esquema.sql").read_bytes() == (base / "app" / "esquema.sql").read_bytes()
+    assert "criterios_reemplazados" not in (salida / "specs" / "spec.json").read_text(encoding="utf-8")
+
+
+def test_migraciones_numeradas_sin_saltos(trabajo):
+    carpeta = trabajo / "app" / "migraciones"
+    carpeta.mkdir()
+    (carpeta / "002.sql").write_text("SELECT 1;")
+    assert "sin saltos" in c.validar_migraciones(trabajo, None)[0]

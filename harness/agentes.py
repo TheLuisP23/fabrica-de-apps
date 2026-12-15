@@ -44,6 +44,7 @@ class Respuesta:
 class AgenteClaude:
     def __init__(self, trabajo: Path, presupuesto_total: float):
         self.trabajo = trabajo
+        self.congelados: list[str] = []
         self.presupuesto_total = presupuesto_total
         self.modelo = os.environ.get("FABRICA_MODELO") or "claude-opus-5-5"
         self.esfuerzo = os.environ.get("FABRICA_ESFUERZO") or "high"
@@ -61,7 +62,7 @@ class AgenteClaude:
         guardia = {
             "type": "command",
             "command": sys.executable,
-            "args": [str(HARNESS / "hooks" / "guardia.py"), str(self.trabajo), nombre],
+            "args": [str(HARNESS / "hooks" / "guardia.py"), str(self.trabajo), nombre, *self.congelados],
             "timeout": 20,
             "onFailure": "block",
         }
@@ -135,6 +136,7 @@ class AgenteSimulado:
     """Copia una solución ya escrita en vez de llamar a la IA: prueba la fábrica gratis."""
 
     costo = 0.0
+    congelados: list[str] = []
 
     def __init__(self, trabajo: Path, origen: Path):
         self.trabajo, self.origen = trabajo, origen

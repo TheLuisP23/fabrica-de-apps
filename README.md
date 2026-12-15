@@ -6,7 +6,7 @@ Por dentro escribe la spec, las pruebas y el código, corre QA y despliega, sin 
 ```powershell
 .\fabrica.ps1 funcionalidades.md
 # ...
-# Tu aplicación está lista: http://gastos-12.3-14-15-92.sslip.io
+# RESULTADO: gastos-12 lista en http://gastos-12.3-14-15-92.sslip.io
 ```
 
 `funcionalidades.md` es una lista normal:
@@ -19,6 +19,17 @@ Por dentro escribe la spec, las pruebas y el código, corre QA y despliega, sin 
 ```
 
 También puedes abrir un issue **Nueva aplicación** en GitHub: la URL llega como comentario.
+
+## Pedirlo desde VS Code
+
+Abre esta carpeta y escríbele al agente (Claude Code, Copilot u otro que lea `AGENTS.md`):
+
+> Quiero una app para anotar tareas con fecha límite.
+
+> Agrégale a gastos una nota opcional en cada gasto.
+
+[AGENTS.md](AGENTS.md) le indica que use la fábrica en vez de programar por su cuenta: escribe la lista, inicia la
+ejecución, la consulta y te entrega la URL.
 
 ## Cómo funciona
 
@@ -53,6 +64,17 @@ flowchart TD
 Si una etapa agota sus intentos, no se despliega nada y el informe dice dónde se detuvo.
 El detalle y las decisiones están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
+### Modificar una aplicación
+
+`-Modificar` parte de la spec, las pruebas y el código actuales, y conserva la URL y los datos. Agrega controles:
+
+- Cambiar o quitar un criterio anterior exige declararlo con su motivo; queda en el informe.
+- Las pruebas de lo que no cambia siguen idénticas y deben pasar antes y después.
+- Los cambios de base de datos van en migraciones, probadas sobre datos creados por la versión anterior.
+- Al desplegar se copia la base. Si la versión nueva no arranca, vuelven la versión y los datos anteriores.
+
+La app deja de responder unos segundos durante el cambio.
+
 ## Configuración (una sola vez)
 
 Necesitas `git`, `gh`, `aws` y `terraform` con sesión iniciada en GitHub y AWS, y una credencial de Claude:
@@ -70,6 +92,8 @@ El script hace lo siguiente, y puedes repetirlo sin duplicar nada:
 4. Pide la credencial de Claude y la guarda como secreto cifrado.
 5. Sube el código.
 
+Para reemplazar solo la credencial: `.\configurar.ps1 -SoloCredencial`.
+
 | Nombre en GitHub | Tipo | Para qué | Lo pone |
 |---|---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` o `ANTHROPIC_API_KEY` | Secreto | Ejecutar los agentes | Tú, cuando el script lo pide |
@@ -84,6 +108,10 @@ El script hace lo siguiente, y puedes repetirlo sin duplicar nada:
 ```powershell
 .\fabrica.ps1 ejemplos\gastos\funcionalidades.md      # crear desde un archivo
 .\fabrica.ps1 -Funcionalidades 'Anotar tareas', 'Marcar una tarea como hecha'
+.\fabrica.ps1 cambios.md -Modificar gastos-12         # cambiar una aplicación
+.\fabrica.ps1 -Listar                                # ver las aplicaciones y sus URL
+.\fabrica.ps1 funcionalidades.md -SinEsperar         # iniciar sin esperar...
+.\fabrica.ps1 -Estado 123456789                      # ...y consultar esa ejecución
 .\fabrica.ps1 -Retirar gastos-12                      # quitar una aplicación
 .\destruir.ps1                                        # eliminar todo de AWS
 ```
@@ -116,4 +144,4 @@ python -m venv .venv
   dominio propio.
 - Las direcciones usan [sslip.io](https://sslip.io), un DNS gratuito de terceros que traduce el nombre a la IP.
 - El servidor admite 5 aplicaciones a la vez (`max_apps` en `infra/variables.tf`).
-- Cada pedido crea una aplicación nueva; no modifica una existente.
+- Una modificación se prueba con datos creados por las pruebas de la versión anterior, no con tus datos reales.

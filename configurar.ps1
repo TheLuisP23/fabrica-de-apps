@@ -5,11 +5,14 @@
   Se puede volver a ejecutar: solo crea o cambia lo que falte. Terraform muestra el plan y pide "yes".
 .EXAMPLE
   .\configurar.ps1
+.EXAMPLE
+  .\configurar.ps1 -SoloCredencial   # reemplaza el token de Claude y no toca nada más
 #>
 param(
   [string]$Repositorio = 'fabrica-de-apps',
   [string]$Region = 'us-east-2',
-  [switch]$Publico
+  [switch]$Publico,
+  [switch]$SoloCredencial
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -17,14 +20,32 @@ Set-Location $PSScriptRoot
 function Paso($texto) { Write-Host "`n== $texto" -ForegroundColor Cyan }
 function Comprobar($texto) { if ($LASTEXITCODE -ne 0) { throw "Falló: $texto" } }
 
+function Guardar-Credencial($repo) {
+  Write-Host '  Suscripción Claude Pro o Max: ejecuta "npx @anthropic-ai/claude-code setup-token" en otra ventana'
+  Write-Host '  API key (pago por uso): créala en platform.claude.com'
+  Write-Host '  COPIA la credencial, aunque ocupe varias líneas, y NO la pegues aquí.'
+  # Se lee del portapapeles: pegada en la consola, cada salto de línea la partiría en dos.
+  while ($true) {
+    [void](Read-Host '  Con la credencial copiada, pulsa Enter')
+    $valor = "$(Get-Clipboard -Raw)" -replace '\s', ''
+    if ($valor -match '^sk-ant-(oat|api)\d\d-[\w-]{80,}$') { break }
+    Write-Host '  El portapapeles no contiene una credencial completa (empieza por sk-ant-). Cópiala de nuevo.' -ForegroundColor Yellow
+  }
+  $nombre = if ($Matches[1] -eq 'api') { 'ANTHROPIC_API_KEY' } else { 'CLAUDE_CODE_OAUTH_TOKEN' }
+  $OutputEncoding = [Text.Encoding]::ASCII
+  $valor | gh secret set $nombre --repo $repo; Comprobar 'guardar el secreto'
+  Set-Clipboard -Value ' '
+}
+
 Paso 'Herramientas y sesiones'
 foreach ($h in 'git', 'gh', 'aws', 'terraform') {
   if (-not (Get-Command $h -ErrorAction SilentlyContinue)) { throw "Falta instalar $h" }
 }
 $usuario = gh api user --jq .login; Comprobar 'sesión de GitHub (gh auth login)'
+$repo = "$usuario/$Repositorio"
+if ($SoloCredencial) { Guardar-Credencial $repo; exit 0 }
 $cuenta = aws sts get-caller-identity --query Account --output text; Comprobar 'sesión de AWS (aws configure)'
 if (-not (git config user.email)) { throw 'Configura git: git config --global user.email "tu-correo"' }
-$repo = "$usuario/$Repositorio"
 Write-Host "GitHub: $repo   AWS: $cuenta ($Region)"
 
 Paso 'Repositorio en GitHub'
@@ -78,16 +99,15 @@ $secretos = gh secret list --repo $repo --json name --jq '.[].name'
 if (($secretos -contains 'CLAUDE_CODE_OAUTH_TOKEN') -or ($secretos -contains 'ANTHROPIC_API_KEY')) {
   Write-Host 'Ya está guardada.'
 } else {
-  Write-Host '  1) Suscripción Claude Pro o Max: ejecuta "npx @anthropic-ai/claude-code setup-token" en otra ventana'
-  Write-Host '  2) API key de platform.claude.com (pago por uso)'
-  $nombre = if ((Read-Host 'Opción') -eq '2') { 'ANTHROPIC_API_KEY' } else { 'CLAUDE_CODE_OAUTH_TOKEN' }
-  gh secret set $nombre --repo $repo; Comprobar 'guardar el secreto'
+  Guardar-Credencial $repo
 }
 
 Paso 'Subir el código'
 git add -A
 git diff --cached --quiet
-if ($LASTEXITCODE -ne 0) { git commit -q -m 'Fábrica de aplicaciones: harness, infraestructura y workflows'; Comprobar 'git commit' }
+if ($LASTEXITCODE -ne 0) { git commit -q -m 'Actualiza la fábrica de aplicaciones'; Comprobar 'git commit' }
+# La fábrica guarda cada app en el repositorio: se integra eso antes de subir.
+if (git ls-remote --heads origin main) { git pull -q --rebase origin main; Comprobar 'git pull' }
 git push -q -u origin HEAD:main; Comprobar 'git push'
 
 Write-Host "`nLista. Servidor: http://$($s.ip.value)" -ForegroundColor Green

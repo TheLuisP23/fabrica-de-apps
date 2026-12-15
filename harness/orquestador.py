@@ -1,6 +1,7 @@
 """Fábrica: funcionalidades en lenguaje natural -> aplicación probada y lista para desplegar.
 
-    python harness/orquestador.py --entrada funcionalidades.md --salida apps/mi-app
+    python harness/orquestador.py --entrada funcionalidades.md --salida nueva
+    python harness/orquestador.py --entrada cambios.md --base apps/gastos-12 --salida modificada
 
 Cada etapa la hace un agente y la aprueba una compuerta determinista. Si la compuerta falla, el
 agente recibe los errores y corrige, con un número limitado de intentos. Sale con código 0 solo si
@@ -36,14 +37,29 @@ def lista(errores: list[str]) -> str:
 
 
 class Fabrica:
-    def __init__(self, pedido: str, trabajo: Path, agente):
-        self.pedido = c.numerar(pedido)
-        if not self.pedido:
+    def __init__(self, pedido: str, trabajo: Path, agente, base: Path | None = None):
+        self.nuevo = c.numerar(pedido)
+        if not self.nuevo:
             raise CompuertaCerrada("El pedido no contiene ninguna funcionalidad")
         if len(pedido) > MAX_PEDIDO:
             raise CompuertaCerrada(f"El pedido supera los {MAX_PEDIDO} caracteres")
-        self.trabajo, self.agente = trabajo, agente
+        self.trabajo, self.agente, self.base = trabajo, agente, base
         self.spec: dict = {}
+        self.anterior: dict = {}
+        self.reemplazados: list[dict] = []
+        self.cambiados: set[str] | None = None  # None = app nueva: todo es nuevo
+        self.congelados: list[str] = []
+        self.bases: Path | None = None
+        self.pedido = self.nuevo
+        if base:
+            self.anterior = json.loads((base / "specs" / "spec.json").read_text(encoding="utf-8"))
+            previo = json.loads((base / "evidencia.json").read_text(encoding="utf-8"))["pedido"]
+            self.pedido = previo + self.nuevo
+            self.bases = trabajo.parent / "bases"
+            # La base desplegada ya pasó por estos archivos: cambiarlos no tendría efecto en ella.
+            migraciones = sorted((base / "app" / "migraciones").glob("*.sql"))
+            self.congelados = ["app/esquema.sql", *(f"app/migraciones/{m.name}" for m in migraciones)]
+            agente.congelados = self.congelados
         self.corrida: c.Corrida | None = None
         self.revision: dict = {}
         self.bitacora: list[dict] = []
@@ -66,15 +82,28 @@ class Fabrica:
 
     # 1. Lenguaje natural -> spec
     def especificar(self) -> None:
-        numeradas = "\n".join(f"{i}. {linea}" for i, linea in enumerate(self.pedido, 1))
+        inicio = len(self.pedido) - len(self.nuevo) + 1
+        numeradas = "\n".join(f"{i}. {linea}" for i, linea in enumerate(self.nuevo, inicio))
         prompt = f"Escribe la spec de la aplicación que pide el usuario.\n\n<pedido>\n{numeradas}\n</pedido>"
+        esquema = c.ESQUEMA_SPEC
+        if self.base:
+            esquema = c.ESQUEMA_MODIFICACION
+            actual = json.dumps(self.anterior, ensure_ascii=False)
+            prompt = (
+                "Modifica una aplicación que ya está en uso. Entrega la spec completa resultante: la actual más "
+                f"los cambios pedidos.\n\n<spec_actual>\n{actual}\n</spec_actual>\n\n"
+                f"<cambios_pedidos>\n{numeradas}\n</cambios_pedidos>"
+            )
         sesion = None
         for intento in range(1, INTENTOS_SPEC + 1):
-            r = self.agente.ejecutar("especificador", prompt, c.ESQUEMA_SPEC, sesion)
+            r = self.agente.ejecutar("especificador", prompt, esquema, sesion)
             sesion = r.sesion
-            errores = (
-                c.validar_spec(r.datos, len(self.pedido)) if r.datos else ["No entregaste la spec estructurada"]
-            )
+            if r.datos:
+                errores = c.validar_spec(r.datos, len(self.pedido), esquema)
+                if self.base and not errores:
+                    errores = c.validar_continuidad(self.anterior, r.datos)
+            else:
+                errores = ["No entregaste la spec estructurada"]
             self.anotar("Spec", intento, errores)
             if not errores:
                 self.guardar_spec(r.datos)
@@ -83,6 +112,9 @@ class Fabrica:
         raise CompuertaCerrada("No se obtuvo una spec válida")
 
     def guardar_spec(self, spec: dict) -> None:
+        if self.base:
+            self.reemplazados = spec.pop("criterios_reemplazados")
+            self.cambiados = c.cambiados(self.anterior, spec)
         self.spec = spec
         carpeta = self.trabajo / "specs"
         carpeta.mkdir(exist_ok=True)
@@ -96,7 +128,10 @@ class Fabrica:
         for intento in range(1, INTENTOS_QA + 1):
             sesion = self.agente.ejecutar("qa", prompt, sesion=sesion).sesion
             candado.verificar()
-            errores = c.validar_trazabilidad(self.trabajo, self.spec) or c.fase_roja(self.trabajo, self.spec)
+            errores = c.validar_trazabilidad(self.trabajo, self.spec)
+            if self.base and not errores:
+                errores = c.validar_conservadas(self.base, self.trabajo, self.spec, self.cambiados)
+            errores = errores or c.fase_roja(self.trabajo, self.spec, self.base, self.cambiados, self.bases)
             self.anotar(etapa, intento, errores)
             if not errores:
                 return
@@ -108,14 +143,14 @@ class Fabrica:
         self, prompt: str, intentos: int, sesion: str | None = None
     ) -> tuple[list[str], str | None, str]:
         """Devuelve (errores pendientes, sesión, última explicación del agente)."""
-        candado = c.Candado(self.trabajo, "implementador")
+        candado = c.Candado(self.trabajo, "implementador", self.congelados)
         fallos: list[str] = []
         explicacion = ""
         for intento in range(1, intentos + 1):
             r = self.agente.ejecutar("implementador", prompt, sesion=sesion)
             sesion, explicacion = r.sesion, r.texto
             alterados = candado.verificar()  # antes de probar: se evalúa con los archivos originales
-            fallos, self.corrida = c.validar_implementacion(self.trabajo, self.spec)
+            fallos, self.corrida = c.validar_implementacion(self.trabajo, self.spec, self.bases)
             self.anotar("Implementación y QA", intento, fallos)
             if not fallos:
                 break
@@ -123,10 +158,16 @@ class Fabrica:
         return fallos, sesion, explicacion
 
     def construir(self) -> str | None:
-        fallos, sesion, explicacion = self.implementar(
-            "Implementa la aplicación de specs/spec.md hasta que pasen todas las pruebas.",
-            INTENTOS_IMPLEMENTACION,
-        )
+        prompt = "Implementa la aplicación de specs/spec.md hasta que pasen todas las pruebas."
+        if self.base:
+            prompt = (
+                "Modifica la aplicación existente para que cumpla la versión actual de specs/spec.md y pasen todas "
+                f"las pruebas. Criterios nuevos o distintos: {', '.join(sorted(self.cambiados)) or 'ninguno'}. "
+                "La app está en uso y su base de datos tiene información: app/esquema.sql y las migraciones "
+                "existentes están congelados; los cambios de tablas van en una migración nueva. Conserva el "
+                "diseño y el código que no tengan que ver con el cambio."
+            )
+        fallos, sesion, explicacion = self.implementar(prompt, INTENTOS_IMPLEMENTACION)
         if fallos:
             # Puede que la prueba esté mal y no el código: QA lo decide con la spec en la mano.
             self.escribir_pruebas(
@@ -175,14 +216,27 @@ class Fabrica:
 
     def correr(self) -> None:
         self.especificar()
-        self.escribir_pruebas("Escribe las pruebas de aceptación de specs/spec.md.", "Pruebas (fase roja)")
+        prompt = "Escribe las pruebas de aceptación de specs/spec.md."
+        if self.base:
+            retirados = set(c.criterios(self.anterior)) - set(c.criterios(self.spec))
+            prompt = (
+                "specs/spec.md tiene una versión nueva de una aplicación existente. Actualiza las pruebas.\n"
+                f"- Criterios nuevos o distintos (necesitan prueba): {', '.join(sorted(self.cambiados)) or 'ninguno'}\n"
+                f"- Criterios retirados (quita sus pruebas): {', '.join(sorted(retirados)) or 'ninguno'}\n"
+                "Las pruebas de los demás criterios quedan exactamente como están: protegen contra regresiones."
+            )
+        self.escribir_pruebas(prompt, "Pruebas (fase roja)")
         self.revisar(self.construir())
 
     def informe(self, fallo: str | None) -> str:
         minutos = (time.monotonic() - self.inicio) / 60
-        s = [f"# Informe de fabricación: {self.spec.get('nombre', 'sin spec')}", ""]
+        nombre = (self.spec or self.anterior).get("nombre", "sin spec")
+        s = [f"# Informe de {'modificación' if self.base else 'fabricación'}: {nombre}", ""]
         s.append(f"**Resultado:** {'❌ ' + fallo if fallo else '✅ lista para desplegar'}  ")
         s.append(f"**Costo estimado de IA:** US$ {self.agente.costo:.2f} · **Duración:** {minutos:.1f} min")
+        if self.base:
+            s += ["", "## Cambio pedido", ""] + [f"- {linea}" for linea in self.nuevo]
+            s += [f"- Cambia {r['id']}: {r['motivo']}" for r in self.reemplazados]
         if self.spec.get("no_cubiertas"):
             s += ["", "## Lo que no se construyó", ""]
             s += [f"- «{self.pedido[n['numero'] - 1]}»: {n['motivo']}" for n in self.spec["no_cubiertas"]]
@@ -194,7 +248,8 @@ class Fabrica:
                 r = resultados.get(i, [])
                 ok = bool(r) and all(paso for _, paso in r)
                 esperado = criterio["entonces"].replace("|", "/")
-                s.append(f"| {i} ({criterio['via']}) | {esperado} | {len(r)} | {'✅' if ok else '❌'} |")
+                marca = " 🆕" if self.base and i in self.cambiados else ""
+                s.append(f"| {i} ({criterio['via']}){marca} | {esperado} | {len(r)} | {'✅' if ok else '❌'} |")
         s += ["", "## Etapas", ""]
         s += ["| Etapa | Intento | Resultado | Segundo | US$ acumulado |", "|---|---|---|---|---|"]
         for b in self.bitacora:
@@ -213,21 +268,22 @@ class Fabrica:
             "slug": self.spec.get("slug"),
             "costo_usd": round(self.agente.costo, 4),
             "pedido": self.pedido,
+            "cambio": self.nuevo if self.base else [],
             "etapas": self.bitacora,
             "revision": self.revision,
             "pruebas": self.corrida.pruebas if self.corrida else {},
         }
 
 
-def fabricar(pedido: str, salida: Path, crear_agente) -> str | None:
+def fabricar(pedido: str, salida: Path, crear_agente, base: Path | None = None) -> str | None:
     """Corre la fábrica y deja el resultado en `salida`. Devuelve el motivo del fallo, o None."""
     fallo = fabrica = None
     # Se trabaja fuera del repositorio para que los agentes no vean ni el harness ni otras apps.
     with tempfile.TemporaryDirectory(prefix="fabrica-", ignore_cleanup_errors=True) as tmp:
         trabajo = Path(tmp).resolve() / "app"
-        shutil.copytree(c.PLANTILLA, trabajo, ignore=shutil.ignore_patterns(*c.IGNORADOS))
+        c.montar(trabajo, base)
         try:
-            fabrica = Fabrica(pedido, trabajo, crear_agente(trabajo))
+            fabrica = Fabrica(pedido, trabajo, crear_agente(trabajo), base)
             fabrica.correr()
         except (CompuertaCerrada, FalloAgente) as e:
             fallo = str(e)
@@ -247,16 +303,19 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--entrada", type=Path, required=True, help="archivo con las funcionalidades, una por línea")
     p.add_argument("--salida", type=Path, required=True, help="carpeta nueva donde dejar la aplicación")
+    p.add_argument("--base", type=Path, help="carpeta de una app de la fábrica que se quiere modificar")
     p.add_argument("--presupuesto", type=float, default=15.0, help="tope de gasto en IA, en US$")
     p.add_argument("--simulado", type=Path, help="carpeta con una solución ya escrita; no usa IA")
     a = p.parse_args()
     if a.salida.exists() and any(a.salida.iterdir()):
         p.error(f"{a.salida} ya existe y no está vacía")
+    if a.base and not (a.base / "evidencia.json").exists():
+        p.error(f"{a.base} no es una aplicación de la fábrica")
 
     def crear_agente(trabajo: Path):
         return AgenteSimulado(trabajo, a.simulado) if a.simulado else AgenteClaude(trabajo, a.presupuesto)
 
-    fallo = fabricar(a.entrada.read_text(encoding="utf-8-sig"), a.salida, crear_agente)
+    fallo = fabricar(a.entrada.read_text(encoding="utf-8-sig"), a.salida, crear_agente, a.base)
     if fallo:
         print(f"\nFALLO: {fallo}", file=sys.stderr)
         return 1

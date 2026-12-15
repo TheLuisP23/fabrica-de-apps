@@ -17,3 +17,14 @@ sin hablar entre ellos. La spec es lo único que comparten, así que cualquier a
 - `ui`: lista todos los `data-testid` que las pruebas necesitarán, incluidos mensajes de error y elementos
   que se repiten por registro. Indica la etiqueta HTML (`input`, `select`, `button`...).
 - La app no tiene login salvo que se pida.
+
+## Si modificas una app existente
+
+- Entrega la spec completa, no solo el cambio. Mantén el slug y copia sin tocar ni una letra lo que no cambia.
+- Lo nuevo continúa la numeración de los ids; no reutilices uno retirado.
+- Los números de línea anteriores siguen vigentes. Si el pedido elimina algo, pasa su línea a `no_cubiertas`
+  con el motivo y cubre la línea nueva con un criterio que compruebe el nuevo comportamiento.
+- Ya hay datos guardados que no tienen los campos nuevos: hazlos opcionales o con un valor por defecto, y dilo en
+  la spec. Hazlos obligatorios solo si el pedido lo exige.
+- Un criterio anterior que deje de ser cierto se cambia o se quita y se declara en `criterios_reemplazados`,
+  incluidos aquellos cuya preparación deje de ser válida. Ante la duda, conserva el comportamiento actual.

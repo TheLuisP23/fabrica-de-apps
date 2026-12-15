@@ -5,7 +5,7 @@
 #   desplegar  tiene credenciales de AWS; no ejecuta código generado, solo sube la imagen ya probada
 #   publicar   guarda el resultado en el repo y entrega la URL
 name: Fábrica
-run-name: "Fábrica · ${{ github.event.issue.title || inputs.titulo }}"
+run-name: "Fábrica · ${{ inputs.app && format('modificar {0}', inputs.app) || github.event.issue.title || inputs.titulo }}"
 
 on:
   workflow_dispatch:
@@ -14,12 +14,19 @@ on:
         description: Nombre para identificar la ejecución
         default: nueva app
       funcionalidades:
-        description: Funcionalidades, una por línea
+        description: Funcionalidades o cambios, uno por línea
         required: true
+      app:
+        description: App que se modifica, por ejemplo gastos-12 (vacío = crear una nueva)
   issues:
     types: [opened]
 
 permissions: {}
+
+# Dos cambios de la misma app van en fila; las apps nuevas avanzan en paralelo.
+concurrency:
+  group: fabrica-${{ inputs.app || github.run_id }}
+  cancel-in-progress: false
 
 env:
   CLAUDE_CODE_VERSION: "2.1.347"
@@ -40,6 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: main
           persist-credentials: false
 
       - uses: actions/setup-python@v7
@@ -75,8 +83,14 @@ jobs:
           FABRICA_MODELO: ${{ vars.FABRICA_MODELO }}
           FABRICA_ESFUERZO: ${{ vars.FABRICA_ESFUERZO }}
           PRESUPUESTO: ${{ vars.FABRICA_PRESUPUESTO_USD || '15' }}
+          APP: ${{ inputs.app }}
         run: |
-          python harness/orquestador.py --entrada "$RUNNER_TEMP/funcionalidades.md" \
+          base=()
+          if [ -n "$APP" ]; then
+            [[ "$APP" =~ ^[a-z][a-z0-9-]{1,40}$ && -d "apps/$APP" ]] || { echo "::error::No existe la app $APP"; exit 1; }
+            base=(--base "apps/$APP")
+          fi
+          python harness/orquestador.py --entrada "$RUNNER_TEMP/funcionalidades.md" "${base[@]}" \
             --salida "$RUNNER_TEMP/app" --presupuesto "$PRESUPUESTO"
 
       - name: Resumen
@@ -85,9 +99,11 @@ jobs:
 
       - name: Construir la imagen y probarla como en producción
         id: imagen
+        env:
+          APP: ${{ inputs.app }}
         run: |
-          app="$(jq -r .slug "$RUNNER_TEMP/app/evidencia.json")-$GITHUB_RUN_NUMBER"
-          etiqueta="$app-$GITHUB_RUN_ATTEMPT"
+          app="${APP:-$(jq -r .slug "$RUNNER_TEMP/app/evidencia.json")-$GITHUB_RUN_NUMBER}"
+          etiqueta="$app-v$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
           bash infra/probar-imagen.sh "$RUNNER_TEMP/app" "fabrica:$etiqueta" "$etiqueta"
           docker save "fabrica:$etiqueta" | gzip > "$RUNNER_TEMP/imagen.tar.gz"
           echo "app=$app" >> "$GITHUB_OUTPUT"
@@ -189,9 +205,16 @@ jobs:
       APP: ${{ needs.construir.outputs.app }}
       URL: ${{ needs.desplegar.outputs.url }}
       ISSUE: ${{ github.event.issue.number }}
+      ACCION: ${{ inputs.app && 'Modificación' || 'Nueva aplicación' }}
       EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main # lo último, no lo que había al pedirlo: otro cambio pudo terminar mientras esperaba
+
+      - name: Quitar la versión anterior del código (queda en el historial de git)
+        if: env.URL != '' && inputs.app
+        run: git rm -rq "apps/${APP:?}"
 
       - uses: actions/download-artifact@v8
         if: env.URL != ''
@@ -206,7 +229,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           printf '%s\n' "$URL" > "apps/$APP/URL.txt"
           git add -f "apps/$APP"
-          git commit -q -m "Nueva aplicación: $APP" -m "$URL"
+          git commit -q -m "$ACCION: $APP" -m "$URL"
           for _ in 1 2 3; do git push -q && exit 0; git pull -q --rebase; done
           exit 1
 

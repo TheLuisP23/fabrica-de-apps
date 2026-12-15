@@ -36,9 +36,37 @@ aws ecr get-login-password --region "$REGION" \
   | docker login --username AWS --password-stdin "${REPOSITORIO%%/*}" >/dev/null
 docker pull -q "$REPOSITORIO:$ETIQUETA"
 
-# La versión nueva arranca junto a la anterior; el tráfico cambia solo si está sana.
+# Al modificar una app: se detiene, se copia su base de datos y arranca la versión nueva, que puede
+# migrarla. Si algo falla antes de terminar, vuelven la base copiada y la versión anterior.
 NUEVO="app-$ETIQUETA-$(date +%s)"
+SITIO="$SITIOS/$APP.caddy"
+SITIO_PREVIO=$(cat "$SITIO" 2>/dev/null || true)
 ANTERIORES=$(contenedores "$APP")
+COPIADA=
+datos() {
+  docker run --rm --network none -v "datos-$APP:/datos" --entrypoint sh "$REPOSITORIO:$ETIQUETA" -c "$1"
+}
+revertir() {
+  trap - ERR
+  set +e
+  echo "La versión nueva no está sana; se conserva la anterior" >&2
+  docker logs --tail 40 "$NUEVO" >&2
+  docker stop "$NUEVO" >/dev/null
+  docker container rm "$NUEVO" >/dev/null
+  if [ -n "$COPIADA" ]; then
+    datos 'cd /datos/respaldo && [ -f app.db ] && rm -f /datos/app.db /datos/app.db-wal /datos/app.db-shm && cp -p app.db* /datos/'
+  fi
+  for c in $ANTERIORES; do docker start "$c" >/dev/null; done
+  if [ -n "$SITIO_PREVIO" ]; then printf '%s\n' "$SITIO_PREVIO" > "$SITIO"; recargar; fi
+  exit 1
+}
+trap revertir ERR
+
+for c in $ANTERIORES; do docker stop "$c" >/dev/null; done
+if docker volume inspect "datos-$APP" >/dev/null 2>&1; then
+  datos 'cd /datos && mkdir -p respaldo && rm -f respaldo/app.db respaldo/app.db-wal respaldo/app.db-shm && { [ ! -f app.db ] || cp -p app.db* respaldo/; }'
+  COPIADA=1
+fi
 docker run -d --name "$NUEVO" --label "fabrica.app=$APP" --network fabrica --restart unless-stopped \
   --memory 256m --pids-limit 128 --cap-drop ALL --security-opt no-new-privileges \
   --read-only --tmpfs /tmp --log-opt max-size=5m --log-opt max-file=2 \
@@ -48,21 +76,15 @@ SALUD=starting
 for _ in $(seq 30); do
   SALUD=$(docker inspect "$NUEVO" | jq -r '.[0].State.Health.Status')
   [ "$SALUD" = healthy ] && break
+  # Si el proceso se cae una y otra vez no va a sanar: se revierte ya, porque la app está detenida.
+  [ "$(docker inspect "$NUEVO" | jq '.[0].RestartCount')" -lt 3 ] || break
   sleep 2
 done
-if [ "$SALUD" != healthy ]; then
-  echo "La versión nueva no está sana; se conserva la anterior" >&2
-  docker logs --tail 40 "$NUEVO" >&2
-  docker stop "$NUEVO" >/dev/null
-  docker container rm "$NUEVO" >/dev/null
-  exit 1
-fi
+[ "$SALUD" = healthy ]
 
-printf 'http://%s.%s {\n\tencode gzip\n\treverse_proxy %s:8000\n}\n' "$APP" "$DOMINIO" "$NUEVO" > "$SITIOS/$APP.caddy"
+printf 'http://%s.%s {\n\tencode gzip\n\treverse_proxy %s:8000\n}\n' "$APP" "$DOMINIO" "$NUEVO" > "$SITIO"
 recargar
-for c in $ANTERIORES; do
-  docker stop "$c" >/dev/null
-  docker container rm "$c" >/dev/null
-done
+trap - ERR
+for c in $ANTERIORES; do docker container rm "$c" >/dev/null; done
 docker image prune -af --filter "until=72h" >/dev/null
 echo "Desplegada $APP ($ETIQUETA)"

@@ -5,6 +5,7 @@ Ese texto se le devuelve al agente para que corrija.
 """
 
 import ast
+import copy
 import json
 import os
 import re
@@ -17,11 +18,24 @@ from pathlib import Path
 
 import jsonschema
 
-from permisos import PRUEBAS, puede_escribir
+from permisos import BASE_FIJA, PRUEBAS, puede_escribir
 
 HARNESS = Path(__file__).resolve().parent
 PLANTILLA = HARNESS.parent / "plantilla"
 ESQUEMA_SPEC = json.loads((HARNESS / "spec_schema.json").read_text(encoding="utf-8"))
+# Al modificar una app, la spec declara qué criterios anteriores cambian o desaparecen, y por qué.
+ESQUEMA_MODIFICACION = copy.deepcopy(ESQUEMA_SPEC)
+ESQUEMA_MODIFICACION["required"].append("criterios_reemplazados")
+ESQUEMA_MODIFICACION["properties"]["criterios_reemplazados"] = {
+    "type": "array",
+    "description": "Criterios de la versión anterior que este pedido obliga a cambiar o quitar",
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["id", "motivo"],
+        "properties": {"id": {"type": "string"}, "motivo": {"type": "string"}},
+    },
+}
 IGNORADOS = {"__pycache__", ".ruff_cache", ".pytest_cache"}
 SECRETOS = re.compile(r"ANTHROPIC|CLAUDE|TOKEN|SECRET|PASSWORD|_KEY|^AWS_|^ACTIONS_|^GH_", re.I)
 RECURSO_EXTERNO = re.compile(
@@ -59,9 +73,46 @@ def repetidos(valores: list[str]) -> list[str]:
     return sorted({v for v in valores if valores.count(v) > 1})
 
 
-def validar_spec(spec: dict, total: int) -> list[str]:
+def montar(destino: Path, base: Path | None = None) -> None:
+    """Deja en `destino` la plantilla y, si se modifica una app, encima lo que escribieron los agentes.
+
+    Los archivos fijos salen siempre de la plantilla actual.
+    """
+    ignorar = shutil.ignore_patterns(*IGNORADOS)
+    shutil.copytree(PLANTILLA, destino, ignore=ignorar)
+    if base:
+        for carpeta in ("app", "tests", "specs"):
+            shutil.copytree(base / carpeta, destino / carpeta, dirs_exist_ok=True, ignore=ignorar)
+        for fijo in (*BASE_FIJA, "tests/conftest.py"):
+            shutil.copy2(PLANTILLA / fijo, destino / fijo)
+
+
+def validar_continuidad(anterior: dict, nueva: dict) -> list[str]:
+    """Una modificación conserva lo que había, salvo lo que declara en criterios_reemplazados."""
+    antes, despues = criterios(anterior), criterios(nueva)
+    reemplazados = {r["id"] for r in nueva["criterios_reemplazados"]}
+    errores = [f"criterios_reemplazados cita {i}, que no existía" for i in sorted(reemplazados - set(antes))]
+    if nueva["slug"] != anterior["slug"]:
+        errores.append(f"El slug debe seguir siendo {anterior['slug']}")
+    errores += [
+        f"El criterio {i} cambió o desapareció sin declararse en criterios_reemplazados"
+        for i, c in antes.items()
+        if i not in reemplazados and despues.get(i) != c
+    ]
+    if not cambiados(anterior, nueva):
+        errores.append("La spec no agrega ni cambia ningún criterio")
+    return errores
+
+
+def cambiados(anterior: dict, nueva: dict) -> set[str]:
+    """Criterios nuevos o distintos respecto de la versión anterior."""
+    antes = criterios(anterior)
+    return {i for i, c in criterios(nueva).items() if antes.get(i) != c}
+
+
+def validar_spec(spec: dict, total: int, esquema: dict = ESQUEMA_SPEC) -> list[str]:
     try:
-        jsonschema.validate(spec, ESQUEMA_SPEC)
+        jsonschema.validate(spec, esquema)
     except jsonschema.ValidationError as e:
         return [f"La spec no cumple el esquema en {e.json_path}: {e.message}"]
 
@@ -174,6 +225,35 @@ def validar_trazabilidad(trabajo: Path, spec: dict) -> list[str]:
     return errores
 
 
+def funciones_de_prueba(raiz: Path) -> dict[tuple[str, str], tuple[set[str], str]]:
+    """(archivo, nombre) -> (criterios que cita, contenido sin formato ni comentarios)."""
+    mapa = {}
+    for relativa in sorted(PRUEBAS):
+        if (raiz / relativa).exists():
+            for nodo in ast.parse((raiz / relativa).read_text(encoding="utf-8")).body:
+                if isinstance(nodo, ast.FunctionDef) and nodo.name.startswith("test"):
+                    ids = {
+                        a.value
+                        for d in nodo.decorator_list
+                        if isinstance(d, ast.Call) and getattr(d.func, "attr", "") == "criterio"
+                        for a in d.args
+                        if isinstance(a, ast.Constant)
+                    }
+                    mapa[relativa, nodo.name] = (ids, ast.dump(nodo))
+    return mapa
+
+
+def validar_conservadas(base: Path, trabajo: Path, spec: dict, nuevos: set[str]) -> list[str]:
+    """Las pruebas de lo que no cambia son la red contra regresiones: siguen iguales."""
+    vigentes = set(criterios(spec)) - nuevos
+    ahora = funciones_de_prueba(trabajo)
+    return [
+        f"{archivo}: {nombre} comprueba {', '.join(sorted(ids))}, que no cambia: déjala como estaba"
+        for (archivo, nombre), (ids, cuerpo) in funciones_de_prueba(base).items()
+        if ids and ids <= vigentes and ahora.get((archivo, nombre), (ids, ""))[1] != cuerpo
+    ]
+
+
 @dataclass
 class Corrida:
     codigo: int
@@ -215,25 +295,46 @@ def correr_pruebas(trabajo: Path, **extra: str) -> Corrida:
     return Corrida(codigo, salida, pruebas)
 
 
-def fase_roja(trabajo: Path, spec: dict) -> list[str]:
-    """Las pruebas deben fallar contra la app vacía: una que ya pasa no comprueba nada."""
+def fase_roja(
+    trabajo: Path, spec: dict, base: Path | None = None, nuevos: set[str] | None = None, bases: Path | None = None
+) -> list[str]:
+    """Lo nuevo debe fallar contra la versión anterior: una prueba que ya pasa no comprueba nada.
+
+    En una app nueva, la versión anterior es la plantilla vacía y todos los criterios son nuevos.
+    Al modificar, además, los criterios que no cambian deben seguir pasando. En `bases` quedan las
+    bases de datos que dejó la versión anterior.
+    """
+    nuevos = set(criterios(spec)) if nuevos is None else nuevos
+    extra = {"APP_FASE_ROJA": "1"}
+    if bases:
+        shutil.rmtree(bases, ignore_errors=True)
+        bases.mkdir()
+        extra["HARNESS_GUARDAR_BD"] = str(bases)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        vacia = Path(tmp) / "vacia"
-        shutil.copytree(PLANTILLA, vacia)
+        previa = Path(tmp) / "previa"
+        montar(previa, base)
         for relativa in PRUEBAS:
             if (trabajo / relativa).exists():
-                shutil.copy2(trabajo / relativa, vacia / relativa)
-        corrida = correr_pruebas(vacia, APP_FASE_ROJA="1")
+                shutil.copy2(trabajo / relativa, previa / relativa)
+        corrida = correr_pruebas(previa, **extra)
     # 0 = todo pasó, 1 = hubo fallos. Otro código: pytest no pudo ni ejecutar las pruebas.
     if corrida.codigo not in (0, 1) or not corrida.pruebas:
         return ["pytest no pudo ejecutar las pruebas:\n" + corrida.salida[-6000:]]
     resultados = corrida.por_criterio()
     errores = [f"El criterio {i} no se ejecutó" for i in criterios(spec) if i not in resultados]
     errores += [
-        f"El criterio {i} pasa con la aplicación vacía, así que no comprueba nada: "
-        + ", ".join(nombre for nombre, _ in r)
+        f"El criterio {i} ya pasa con {'la versión anterior' if base else 'la aplicación vacía'}, "
+        "así que no comprueba nada nuevo: " + ", ".join(nombre for nombre, _ in r)
         for i, r in resultados.items()
-        if all(ok for _, ok in r)
+        if i in nuevos and all(ok for _, ok in r)
+    ]
+    errores += [
+        f"El criterio {i} no cambia, pero {nombre} falla con la versión anterior: "
+        f"{corrida.pruebas[nombre].get('error')}"
+        for i, r in resultados.items()
+        if i not in nuevos
+        for nombre, ok in r
+        if not ok
     ]
     return errores
 
@@ -248,8 +349,8 @@ class Candado:
     por ejemplo código de la app que modifique las pruebas al ejecutarse.
     """
 
-    def __init__(self, trabajo: Path, rol: str):
-        self.trabajo, self.rol = trabajo, rol
+    def __init__(self, trabajo: Path, rol: str, congelados: list[str] | None = None):
+        self.trabajo, self.rol, self.congelados = trabajo, rol, congelados or []
         self.originales = {r: (trabajo / r).read_bytes() for r in self._ajenos()}
 
     def _ajenos(self) -> list[str]:
@@ -257,7 +358,7 @@ class Candado:
         for p in self.trabajo.rglob("*"):
             relativa = p.relative_to(self.trabajo)
             if p.is_file() and not IGNORADOS & set(relativa.parts):
-                if not puede_escribir(self.rol, relativa.as_posix()):
+                if not puede_escribir(self.rol, relativa.as_posix(), self.congelados):
                     rutas.append(relativa.as_posix())
         return rutas
 
@@ -291,8 +392,20 @@ def analizar_estatico(trabajo: Path) -> list[str]:
     return errores
 
 
-def validar_implementacion(trabajo: Path, spec: dict) -> tuple[list[str], Corrida]:
-    errores = analizar_estatico(trabajo)
+def validar_migraciones(trabajo: Path, bases: Path | None) -> list[str]:
+    nombres = sorted(m.name for m in (trabajo / "app" / "migraciones").glob("*"))
+    if nombres != [f"{n:03}.sql" for n in range(1, len(nombres) + 1)]:
+        return [f"app/migraciones debe tener 001.sql, 002.sql... sin saltos ni otros archivos; hay {nombres}"]
+    if not bases:
+        return []
+    codigo, salida = ejecutar(
+        [sys.executable, str(HARNESS / "probar_migracion.py"), str(trabajo), str(bases)], trabajo, limite=300
+    )
+    return [salida[-4000:]] if codigo else salida.split("\n")[:-1] if salida.strip() else []
+
+
+def validar_implementacion(trabajo: Path, spec: dict, bases: Path | None = None) -> tuple[list[str], Corrida]:
+    errores = analizar_estatico(trabajo) + validar_migraciones(trabajo, bases)
     corrida = correr_pruebas(trabajo)
     if corrida.codigo:
         errores.append("Pruebas de aceptación:\n" + corrida.salida[-12000:])
