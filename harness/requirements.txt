@@ -1,0 +1,8 @@
+# Lo que necesita la fábrica para orquestar y probar (la app generada usa plantilla/requirements.txt)
+-r ../plantilla/requirements.txt
+httpx==0.28.1
+jsonschema==4.26.0
+playwright==1.66.0
+pytest==9.2.0
+pytest-playwright==0.10.0
+ruff==0.17.7

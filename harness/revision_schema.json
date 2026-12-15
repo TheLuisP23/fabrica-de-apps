@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resumen", "hallazgos"],
+  "properties": {
+    "resumen": { "type": "string" },
+    "hallazgos": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["severidad", "archivo", "problema", "escenario"],
+        "properties": {
+          "severidad": { "enum": ["bloqueante", "menor"] },
+          "archivo": { "type": "string" },
+          "problema": { "type": "string" },
+          "escenario": { "type": "string", "description": "Pasos o entrada concretos que producen el fallo" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,225 @@
+# Funcionalidades en lenguaje natural -> URL de la aplicación desplegada.
+#
+# Tres trabajos con privilegios separados:
+#   construir  ejecuta la IA y el código generado; no tiene credenciales de AWS ni escribe en el repo
+#   desplegar  tiene credenciales de AWS; no ejecuta código generado, solo sube la imagen ya probada
+#   publicar   guarda el resultado en el repo y entrega la URL
+name: Fábrica
+run-name: "Fábrica · ${{ github.event.issue.title || inputs.titulo }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      titulo:
+        description: Nombre para identificar la ejecución
+        default: nueva app
+      funcionalidades:
+        description: Funcionalidades, una por línea
+        required: true
+  issues:
+    types: [opened]
+
+permissions: {}
+
+env:
+  CLAUDE_CODE_VERSION: "2.1.347"
+
+jobs:
+  construir:
+    # Solo la persona dueña del repo puede gastar el presupuesto de IA abriendo un issue.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'nueva-app') && github.event.issue.author_association == 'OWNER')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ steps.imagen.outputs.app }}
+      etiqueta: ${{ steps.imagen.outputs.etiqueta }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            harness/requirements.txt
+            plantilla/requirements.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Instalar herramientas
+        run: |
+          pip install -q -r harness/requirements.txt
+          playwright install --with-deps chromium
+          npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          # Aislamiento de procesos para los comandos del agente
+          sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Leer el pedido
+        env:
+          PEDIDO: ${{ github.event.issue.body || inputs.funcionalidades }}
+        run: printf '%s\n' "$PEDIDO" > "$RUNNER_TEMP/funcionalidades.md"
+
+      - name: Spec, pruebas, código y revisión
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FABRICA_MODELO: ${{ vars.FABRICA_MODELO }}
+          FABRICA_ESFUERZO: ${{ vars.FABRICA_ESFUERZO }}
+          PRESUPUESTO: ${{ vars.FABRICA_PRESUPUESTO_USD || '15' }}
+        run: |
+          python harness/orquestador.py --entrada "$RUNNER_TEMP/funcionalidades.md" \
+            --salida "$RUNNER_TEMP/app" --presupuesto "$PRESUPUESTO"
+
+      - name: Resumen
+        if: always()
+        run: cat "$RUNNER_TEMP/app/INFORME.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Construir la imagen y probarla como en producción
+        id: imagen
+        run: |
+          app="$(jq -r .slug "$RUNNER_TEMP/app/evidencia.json")-$GITHUB_RUN_NUMBER"
+          etiqueta="$app-$GITHUB_RUN_ATTEMPT"
+          bash infra/probar-imagen.sh "$RUNNER_TEMP/app" "fabrica:$etiqueta" "$etiqueta"
+          docker save "fabrica:$etiqueta" | gzip > "$RUNNER_TEMP/imagen.tar.gz"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: imagen
+          path: ${{ runner.temp }}/imagen.tar.gz
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+
+      # También si falla: el informe y la evidencia explican en qué compuerta se detuvo.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app
+          path: ${{ runner.temp }}/app
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true
+
+  desplegar:
+    needs: construir
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+    outputs:
+      url: ${{ steps.humo.outputs.url }}
+    env:
+      APP: ${{ needs.construir.outputs.app }}
+      ETIQUETA: ${{ needs.construir.outputs.etiqueta }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: imagen
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROL }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Publicar la imagen en ECR
+        env:
+          ECR: ${{ vars.ECR_REPOSITORIO }}
+        run: |
+          gunzip -c imagen.tar.gz | docker load
+          docker tag "fabrica:$ETIQUETA" "$ECR:$ETIQUETA"
+          # Las etiquetas son inmutables: al repetir solo este trabajo, la imagen ya está subida.
+          docker manifest inspect "$ECR:$ETIQUETA" >/dev/null 2>&1 || docker push -q "$ECR:$ETIQUETA"
+
+      - name: Desplegar en EC2 (SSM)
+        env:
+          INSTANCIA: ${{ vars.EC2_INSTANCIA }}
+          DOCUMENTO: ${{ vars.SSM_DOCUMENTO }}
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCIA" --document-name "$DOCUMENTO" \
+            --parameters "Accion=desplegar,App=$APP,Etiqueta=$ETIQUETA" --query Command.CommandId --output text)
+          estado=Pending
+          for _ in $(seq 90); do
+            sleep 5
+            estado=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCIA" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$estado" in Pending|InProgress|Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCIA" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          [ "$estado" = Success ] || { echo "::error::El despliegue terminó en estado $estado"; exit 1; }
+
+      - name: Comprobar la URL pública
+        id: humo
+        env:
+          DOMINIO: ${{ vars.FABRICA_DOMINIO }}
+        run: |
+          url="http://$APP.$DOMINIO"
+          version=
+          for _ in $(seq 20); do
+            version=$(curl -fsS -m 10 "$url/health" | jq -r .version) && [ "$version" = "$ETIQUETA" ] && break
+            sleep 5
+          done
+          [ "$version" = "$ETIQUETA" ] || { echo "::error::$url no responde con la versión $ETIQUETA"; exit 1; }
+          curl -fsS -m 10 -o /dev/null "$url/"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  publicar:
+    needs: [construir, desplegar]
+    if: always() && needs.construir.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP: ${{ needs.construir.outputs.app }}
+      URL: ${{ needs.desplegar.outputs.url }}
+      ISSUE: ${{ github.event.issue.number }}
+      EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        if: env.URL != ''
+        with:
+          name: app
+          path: apps/${{ needs.construir.outputs.app }}
+
+      - name: Guardar la aplicación en el repositorio
+        if: env.URL != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '%s\n' "$URL" > "apps/$APP/URL.txt"
+          git add -f "apps/$APP"
+          git commit -q -m "Nueva aplicación: $APP" -m "$URL"
+          for _ in 1 2 3; do git push -q && exit 0; git pull -q --rebase; done
+          exit 1
+
+      - name: Entregar la URL
+        if: always()
+        run: |
+          if [ -n "$URL" ]; then
+            mensaje="## ✅ Tu aplicación está lista"$'\n\n'"**$URL**"$'\n\n'"Spec, pruebas e informe: \`apps/$APP\` · [ejecución]($EJECUCION)"
+          else
+            mensaje="## ❌ No se entregó la aplicación"$'\n\n'"El informe de la [ejecución]($EJECUCION) indica en qué compuerta se detuvo."
+          fi
+          echo "$mensaje" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$ISSUE" ]; then
+            gh issue comment "$ISSUE" --body "$mensaje"
+            [ -z "$URL" ] || gh issue close "$ISSUE"
+          fi

@@ -1,0 +1,41 @@
+name: Retirar aplicación
+run-name: "Retirar · ${{ inputs.app }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Nombre en la URL, por ejemplo gastos-12
+        required: true
+
+permissions:
+  id-token: write
+
+jobs:
+  retirar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROL }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Retirar del servidor (conserva el volumen de datos)
+        env:
+          APP: ${{ inputs.app }}
+          INSTANCIA: ${{ vars.EC2_INSTANCIA }}
+          DOCUMENTO: ${{ vars.SSM_DOCUMENTO }}
+        run: |
+          id=$(aws ssm send-command --instance-ids "$INSTANCIA" --document-name "$DOCUMENTO" \
+            --parameters "Accion=retirar,App=$APP" --query Command.CommandId --output text)
+          estado=Pending
+          for _ in $(seq 60); do
+            sleep 3
+            estado=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCIA" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$estado" in Pending|InProgress|Delayed) ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCIA" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          [ "$estado" = Success ]

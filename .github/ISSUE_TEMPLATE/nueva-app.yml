@@ -1,0 +1,15 @@
+name: Nueva aplicación
+description: Describe lo que debe hacer y recibe la URL en un comentario
+title: "Nueva app"
+labels: [nueva-app]
+body:
+  - type: textarea
+    id: funcionalidades
+    attributes:
+      label: Funcionalidades
+      description: Una por línea, en lenguaje natural.
+      placeholder: |
+        - Registrar un gasto con descripción, monto y categoría
+        - Ver la lista de mis gastos y el total
+    validations:
+      required: true

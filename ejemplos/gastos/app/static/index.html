@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control de gastos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Control de gastos</h1>
+      <p>Total <output data-testid="total" id="total">0.00</output></p>
+    </header>
+    <form id="formulario" novalidate>
+      <label>Descripción <input data-testid="descripcion" name="descripcion" maxlength="100"></label>
+      <label>Monto <input data-testid="monto" name="monto" type="number" min="0.01" step="0.01"></label>
+      <label>Categoría
+        <select data-testid="categoria" name="categoria">
+          <option value="comida">Comida</option>
+          <option value="transporte">Transporte</option>
+          <option value="otros">Otros</option>
+        </select>
+      </label>
+      <button data-testid="agregar">Agregar</button>
+      <p data-testid="error" id="error" role="alert" hidden></p>
+    </form>
+    <label class="filtro">Mostrar
+      <select data-testid="filtro" id="filtro">
+        <option value="">Todas las categorías</option>
+        <option value="comida">Comida</option>
+        <option value="transporte">Transporte</option>
+        <option value="otros">Otros</option>
+      </select>
+    </label>
+    <ul id="lista"></ul>
+    <p id="vacio" hidden>No hay gastos para mostrar.</p>
+  </main>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

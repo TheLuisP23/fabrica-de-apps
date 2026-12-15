@@ -1,0 +1,1 @@
+-- Tablas de la aplicación. Usa siempre CREATE TABLE IF NOT EXISTS.

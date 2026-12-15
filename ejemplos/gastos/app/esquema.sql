@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS gastos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  descripcion TEXT NOT NULL,
+  centavos INTEGER NOT NULL CHECK (centavos > 0),
+  categoria TEXT NOT NULL
+);

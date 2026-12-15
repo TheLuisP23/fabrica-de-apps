@@ -1,0 +1,88 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nombre", "slug", "resumen", "funcionalidades", "no_cubiertas", "entidades", "endpoints", "ui", "fuera_de_alcance", "supuestos"],
+  "properties": {
+    "nombre": { "type": "string", "description": "Nombre visible de la aplicación" },
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,22}[a-z0-9]$", "description": "Identificador para la URL: minúsculas, números y guiones" },
+    "resumen": { "type": "string" },
+    "funcionalidades": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "cubre", "titulo", "historia", "criterios"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^F[0-9]+$" },
+          "cubre": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 1 }, "description": "Números de las líneas pedidas por el usuario que cubre" },
+          "titulo": { "type": "string" },
+          "historia": { "type": "string", "description": "Como <rol> quiero <acción> para <beneficio>" },
+          "criterios": {
+            "type": "array", "minItems": 1,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["id", "via", "dado", "cuando", "entonces"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^F[0-9]+-C[0-9]+$" },
+                "via": { "enum": ["api", "ui"], "description": "Cómo se comprueba: por HTTP o en el navegador" },
+                "dado": { "type": "string" },
+                "cuando": { "type": "string" },
+                "entonces": { "type": "string", "description": "Resultado observable y exacto" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "no_cubiertas": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["numero", "motivo"],
+        "properties": { "numero": { "type": "integer", "minimum": 1 }, "motivo": { "type": "string" } }
+      }
+    },
+    "entidades": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["nombre", "campos"],
+        "properties": {
+          "nombre": { "type": "string" },
+          "campos": {
+            "type": "array",
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["nombre", "tipo", "reglas"],
+              "properties": { "nombre": { "type": "string" }, "tipo": { "type": "string" }, "reglas": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["metodo", "ruta", "proposito", "entrada", "respuesta", "errores"],
+        "properties": {
+          "metodo": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          "ruta": { "type": "string", "pattern": "^/api/" },
+          "proposito": { "type": "string" },
+          "entrada": { "type": "string", "description": "Cuerpo JSON o parámetros, con ejemplo" },
+          "respuesta": { "type": "string", "description": "Código de éxito y JSON de ejemplo" },
+          "errores": { "type": "string", "description": "Códigos de error y cuándo ocurren" }
+        }
+      }
+    },
+    "ui": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["testid", "elemento", "comportamiento"],
+        "properties": {
+          "testid": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "elemento": { "type": "string", "description": "Etiqueta HTML y si se repite por cada registro" },
+          "comportamiento": { "type": "string" }
+        }
+      }
+    },
+    "fuera_de_alcance": { "type": "array", "items": { "type": "string" } },
+    "supuestos": { "type": "array", "items": { "type": "string" } }
+  }
+}

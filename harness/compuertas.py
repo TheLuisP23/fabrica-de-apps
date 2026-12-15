@@ -1,0 +1,306 @@
+"""Compuertas: comprobaciones deterministas entre etapas.
+
+Ninguna usa IA. Cada función devuelve una lista de errores en texto; lista vacía = pasa.
+Ese texto se le devuelve al agente para que corrija.
+"""
+
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import jsonschema
+
+from permisos import PRUEBAS, puede_escribir
+
+HARNESS = Path(__file__).resolve().parent
+PLANTILLA = HARNESS.parent / "plantilla"
+ESQUEMA_SPEC = json.loads((HARNESS / "spec_schema.json").read_text(encoding="utf-8"))
+IGNORADOS = {"__pycache__", ".ruff_cache", ".pytest_cache"}
+SECRETOS = re.compile(r"ANTHROPIC|CLAUDE|TOKEN|SECRET|PASSWORD|_KEY|^AWS_|^ACTIONS_|^GH_", re.I)
+RECURSO_EXTERNO = re.compile(
+    r"""(?:src|href)\s*=\s*["'](?:https?:)?//|url\(\s*["']?(?:https?:)?//|from\s+["']https?://"""
+)
+
+
+def entorno_limpio(**extra: str) -> dict[str, str]:
+    """Entorno sin credenciales, para ejecutar código escrito por los agentes."""
+    return {k: v for k, v in os.environ.items() if not SECRETOS.search(k)} | extra
+
+
+# --- Compuerta 1: la spec ---------------------------------------------------------------
+
+
+def numerar(texto: str) -> list[str]:
+    """Separa el pedido en funcionalidades: una por línea, con o sin viñeta.
+
+    Se ignoran títulos (#) y líneas vacías; una línea con sangría y sin viñeta continúa la anterior.
+    """
+    lineas: list[str] = []
+    for cruda in texto.splitlines():
+        limpia = cruda.strip()
+        if not limpia or limpia.startswith("#"):
+            continue
+        sin_vineta = re.sub(r"^([-*+•]|\d+[.)])\s+", "", limpia)
+        if cruda[0].isspace() and sin_vineta == limpia and lineas:
+            lineas[-1] += " " + limpia
+        else:
+            lineas.append(sin_vineta)
+    return lineas
+
+
+def repetidos(valores: list[str]) -> list[str]:
+    return sorted({v for v in valores if valores.count(v) > 1})
+
+
+def validar_spec(spec: dict, total: int) -> list[str]:
+    try:
+        jsonschema.validate(spec, ESQUEMA_SPEC)
+    except jsonschema.ValidationError as e:
+        return [f"La spec no cumple el esquema en {e.json_path}: {e.message}"]
+
+    errores = []
+    ids = [f["id"] for f in spec["funcionalidades"]]
+    ids += [c["id"] for f in spec["funcionalidades"] for c in f["criterios"]]
+    errores += [f"Id repetido: {i}" for i in repetidos(ids)]
+    errores += [f"data-testid repetido: {t}" for t in repetidos([u["testid"] for u in spec["ui"]])]
+    for f in spec["funcionalidades"]:
+        errores += [
+            f"El criterio {c['id']} no pertenece a {f['id']}"
+            for c in f["criterios"]
+            if not c["id"].startswith(f["id"] + "-")
+        ]
+        if not any(c["via"] == "ui" for c in f["criterios"]):
+            errores.append(f"{f['id']} no tiene ningún criterio comprobable en la interfaz (via: ui)")
+
+    atendidas = {n for f in spec["funcionalidades"] for n in f["cubre"]}
+    atendidas |= {n["numero"] for n in spec["no_cubiertas"]}
+    errores += [
+        f"La línea {n} del pedido no está cubierta ni declarada en no_cubiertas"
+        for n in range(1, total + 1)
+        if n not in atendidas
+    ]
+    errores += [
+        f"Se menciona la línea {n}, pero el pedido solo tiene {total}" for n in sorted(atendidas) if n > total
+    ]
+    return errores
+
+
+def criterios(spec: dict) -> dict[str, dict]:
+    return {c["id"]: c for f in spec["funcionalidades"] for c in f["criterios"]}
+
+
+def spec_a_markdown(spec: dict, pedido: list[str]) -> str:
+    s = [f"# {spec['nombre']}", "", spec["resumen"], "", "## Pedido original", ""]
+    s += [f"{i}. {linea}" for i, linea in enumerate(pedido, 1)]
+    for f in spec["funcionalidades"]:
+        cubre = ", ".join(map(str, f["cubre"]))
+        s += ["", f"## {f['id']} · {f['titulo']}", "", f"{f['historia']} _(líneas {cubre})_", ""]
+        for c in f["criterios"]:
+            s.append(
+                f"- **{c['id']}** ({c['via']}) — **Dado** {c['dado']}, **cuando** {c['cuando']}, "
+                f"**entonces** {c['entonces']}"
+            )
+    s += ["", "## Datos", ""]
+    for e in spec["entidades"]:
+        s += [f"### {e['nombre']}", "", "| Campo | Tipo | Reglas |", "|---|---|---|"]
+        s += [f"| {c['nombre']} | {c['tipo']} | {c['reglas']} |" for c in e["campos"]] + [""]
+    s += ["## API", ""]
+    for e in spec["endpoints"]:
+        s += [f"### {e['metodo']} {e['ruta']}", "", e["proposito"], ""]
+        s += [f"- Entrada: {e['entrada']}", f"- Respuesta: {e['respuesta']}", f"- Errores: {e['errores']}", ""]
+    s += ["## Interfaz", "", "| data-testid | Elemento | Comportamiento |", "|---|---|---|"]
+    s += [f"| `{u['testid']}` | {u['elemento']} | {u['comportamiento']} |" for u in spec["ui"]]
+    s += ["", "## Supuestos", ""] + [f"- {x}" for x in spec["supuestos"]]
+    s += ["", "## Fuera de alcance", ""] + [f"- {x}" for x in spec["fuera_de_alcance"]]
+    s += [f"- Línea {n['numero']} del pedido: {n['motivo']}" for n in spec["no_cubiertas"]]
+    return "\n".join(s) + "\n"
+
+
+# --- Compuerta 2: las pruebas (trazabilidad y fase roja) ---------------------------------
+
+
+def validar_trazabilidad(trabajo: Path, spec: dict) -> list[str]:
+    """Cada criterio tiene prueba, ninguna prueba se salta y los criterios ui usan el navegador."""
+    errores: list[str] = []
+    cubiertos: set[str] = set()
+    en_navegador: set[str] = set()
+    esperados = criterios(spec)
+    for relativa in sorted(PRUEBAS):
+        archivo = trabajo / relativa
+        if not archivo.exists():
+            continue
+        try:
+            arbol = ast.parse(archivo.read_text(encoding="utf-8"))
+        except SyntaxError as e:
+            errores.append(f"{relativa}: error de sintaxis en la línea {e.lineno}: {e.msg}")
+            continue
+        for nodo in ast.walk(arbol):
+            if isinstance(nodo, ast.Attribute) and nodo.attr in {"skip", "skipif", "xfail", "importorskip"}:
+                errores.append(f"{relativa}:{nodo.lineno}: no se permite {nodo.attr}")
+            modulos = []
+            if isinstance(nodo, ast.Import):
+                modulos = [a.name for a in nodo.names]
+            elif isinstance(nodo, ast.ImportFrom):
+                modulos = [nodo.module or ""]
+            if any(m.split(".")[0] == "app" for m in modulos):
+                errores.append(f"{relativa}:{nodo.lineno}: las pruebas no pueden importar la aplicación")
+            if not (isinstance(nodo, ast.FunctionDef) and nodo.name.startswith("test")):
+                continue
+            ids = {
+                a.value
+                for d in nodo.decorator_list
+                if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "criterio"
+                for a in d.args
+                if isinstance(a, ast.Constant)
+            }
+            if not ids:
+                errores.append(f"{relativa}: {nodo.name} no tiene @pytest.mark.criterio(...)")
+            errores += [f"{relativa}: {nodo.name} cita el criterio inexistente {i}" for i in ids - set(esperados)]
+            cubiertos |= ids
+            if any(a.arg == "pagina" for a in nodo.args.args):
+                en_navegador |= ids
+    for i, c in esperados.items():
+        if i not in cubiertos:
+            errores.append(f"El criterio {i} no tiene ninguna prueba")
+        elif c["via"] == "ui" and i not in en_navegador:
+            errores.append(f"El criterio {i} es de interfaz y ninguna prueba suya usa la fixture 'pagina'")
+    return errores
+
+
+@dataclass
+class Corrida:
+    codigo: int
+    salida: str
+    pruebas: dict[str, dict] = field(default_factory=dict)
+
+    def por_criterio(self) -> dict[str, list[tuple[str, bool]]]:
+        mapa: dict[str, list[tuple[str, bool]]] = {}
+        for nombre, r in self.pruebas.items():
+            for c in r["criterios"]:
+                mapa.setdefault(c, []).append((nombre, r["ok"] and not r["fallo"]))
+        return mapa
+
+
+def ejecutar(comando: list[str], carpeta: Path, limite: int = 900, **extra: str) -> tuple[int, str]:
+    try:
+        p = subprocess.run(
+            comando,
+            cwd=carpeta,
+            env=entorno_limpio(PYTHONUTF8="1", **extra),
+            timeout=limite,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+            errors="replace",
+        )
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        return 124, f"Se superó el límite de {limite} s ejecutando {' '.join(comando[1:4])}"
+
+
+def correr_pruebas(trabajo: Path, **extra: str) -> Corrida:
+    with tempfile.TemporaryDirectory() as tmp:
+        destino = Path(tmp) / "resultados.json"
+        codigo, salida = ejecutar(
+            [sys.executable, "-m", "pytest"], trabajo, HARNESS_RESULTADOS=str(destino), **extra
+        )
+        pruebas = json.loads(destino.read_text(encoding="utf-8")) if destino.exists() else {}
+    return Corrida(codigo, salida, pruebas)
+
+
+def fase_roja(trabajo: Path, spec: dict) -> list[str]:
+    """Las pruebas deben fallar contra la app vacía: una que ya pasa no comprueba nada."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        vacia = Path(tmp) / "vacia"
+        shutil.copytree(PLANTILLA, vacia)
+        for relativa in PRUEBAS:
+            if (trabajo / relativa).exists():
+                shutil.copy2(trabajo / relativa, vacia / relativa)
+        corrida = correr_pruebas(vacia, APP_FASE_ROJA="1")
+    # 0 = todo pasó, 1 = hubo fallos. Otro código: pytest no pudo ni ejecutar las pruebas.
+    if corrida.codigo not in (0, 1) or not corrida.pruebas:
+        return ["pytest no pudo ejecutar las pruebas:\n" + corrida.salida[-6000:]]
+    resultados = corrida.por_criterio()
+    errores = [f"El criterio {i} no se ejecutó" for i in criterios(spec) if i not in resultados]
+    errores += [
+        f"El criterio {i} pasa con la aplicación vacía, así que no comprueba nada: "
+        + ", ".join(nombre for nombre, _ in r)
+        for i, r in resultados.items()
+        if all(ok for _, ok in r)
+    ]
+    return errores
+
+
+# --- Compuerta 3: la implementación ------------------------------------------------------
+
+
+class Candado:
+    """Copia de los archivos que un rol no puede tocar. Detecta cambios y los revierte.
+
+    El hook impide escribirlos con las herramientas de edición; esto cubre cualquier otro camino,
+    por ejemplo código de la app que modifique las pruebas al ejecutarse.
+    """
+
+    def __init__(self, trabajo: Path, rol: str):
+        self.trabajo, self.rol = trabajo, rol
+        self.originales = {r: (trabajo / r).read_bytes() for r in self._ajenos()}
+
+    def _ajenos(self) -> list[str]:
+        rutas = []
+        for p in self.trabajo.rglob("*"):
+            relativa = p.relative_to(self.trabajo)
+            if p.is_file() and not IGNORADOS & set(relativa.parts):
+                if not puede_escribir(self.rol, relativa.as_posix()):
+                    rutas.append(relativa.as_posix())
+        return rutas
+
+    def verificar(self) -> list[str]:
+        errores = []
+        for r in self._ajenos():
+            if r not in self.originales:
+                (self.trabajo / r).unlink()
+                errores.append(f"Se eliminó {r}: no puedes crear archivos ahí")
+        for r, contenido in self.originales.items():
+            p = self.trabajo / r
+            if not p.exists() or p.read_bytes() != contenido:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(contenido)
+                errores.append(f"Se restauró {r}: es de solo lectura para ti")
+        return errores
+
+
+def analizar_estatico(trabajo: Path) -> list[str]:
+    codigo, salida = ejecutar(
+        [sys.executable, "-m", "ruff", "check", "--isolated", "--no-cache", "--output-format=concise"]
+        + ["--select=E9,F,B,S102,S307", "--ignore=B008", "app"],
+        trabajo,
+        limite=60,
+    )
+    errores = [f"Análisis estático (ruff):\n{salida[-3000:]}"] if codigo else []
+    for archivo in sorted((trabajo / "app" / "static").rglob("*")):
+        if archivo.suffix in {".html", ".css", ".js"}:
+            if RECURSO_EXTERNO.search(archivo.read_text(encoding="utf-8", errors="replace")):
+                errores.append(f"{archivo.name} carga recursos de internet; todo debe estar en app/static")
+    return errores
+
+
+def validar_implementacion(trabajo: Path, spec: dict) -> tuple[list[str], Corrida]:
+    errores = analizar_estatico(trabajo)
+    corrida = correr_pruebas(trabajo)
+    if corrida.codigo:
+        errores.append("Pruebas de aceptación:\n" + corrida.salida[-12000:])
+    else:
+        resultados = corrida.por_criterio()
+        errores += [
+            f"El criterio {i} no quedó demostrado"
+            for i in criterios(spec)
+            if not resultados.get(i) or not all(ok for _, ok in resultados[i])
+        ]
+    return errores, corrida
