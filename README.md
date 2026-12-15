@@ -138,7 +138,8 @@ python -m venv .venv
 
 ## Límites
 
-- Las aplicaciones son web con FastAPI, SQLite y HTML/JS. Lo que no cabe ahí (cobros, correos, integraciones)
+- Las aplicaciones son web con FastAPI, SQLite y HTML/JS. Si pides Bootstrap, usan la versión 3.4.1 incluida en la
+  plantilla; no cargan nada de internet. Lo que no cabe ahí (cobros, correos, integraciones)
   se declara en el informe como no construido; no se simula.
 - Las URL son HTTP, sin cifrar, y públicas. No uses contraseñas ni datos reales. Para HTTPS hace falta un
   dominio propio.

@@ -99,6 +99,7 @@ def test_fase_roja_rechaza_pruebas_que_pasan_sin_aplicacion(trabajo, spec):
         ("implementador", "app/rutas.py", True),
         ("implementador", "app/static/app.js", True),
         ("implementador", "app/main.py", False),
+        ("implementador", "app/static/vendor/bootstrap/css/bootstrap.min.css", False),
         ("implementador", "tests/test_api.py", False),
         ("implementador", "app/../tests/test_api.py", False),
         ("implementador", "../fuera.py", False),
@@ -310,3 +311,122 @@ def test_migraciones_numeradas_sin_saltos(trabajo):
     carpeta.mkdir()
     (carpeta / "002.sql").write_text("SELECT 1;")
     assert "sin saltos" in c.validar_migraciones(trabajo, None)[0]
+
+
+class OlvidaDeclarar(agentes.AgenteSimulado):
+    """La spec no declara que F2-C1 cambia, aunque una prueba suya es incompatible con el cambio."""
+
+    rectifica = True
+
+    def __init__(self, trabajo, origen):
+        super().__init__(trabajo, origen)
+        self.vistas = []
+
+    def ejecutar(self, nombre, prompt, esquema=None, sesion=None):
+        if esquema is c.ESQUEMA_RECTIFICACION:
+            self.vistas.append(prompt)
+            textos = {k: "ajustado" for k in ("dado", "cuando", "entonces")}
+            ids = [["F1-C2", "F2-C1"], ["F2-C1"]][len(self.vistas) > 1] if self.rectifica else []
+            ajustes = [{"id": i, "motivo": "ahora exige nota"} | textos for i in ids]
+            return agentes.Respuesta("", {"criterios": ajustes}, "r")
+        r = super().ejecutar(nombre, prompt, esquema, sesion)
+        pruebas = self.trabajo / "tests" / "test_api.py"
+        if nombre == "qa":
+            nota = ', "nota": "x"' if "El especificador ajustó" in prompt else ""
+            pruebas.write_text(pruebas.read_text(encoding="utf-8") + PRUEBA_VIEJA % nota, encoding="utf-8")
+        elif nombre == "implementador":
+            rutas = self.trabajo / "app" / "rutas.py"
+            rutas.write_text(rutas.read_text(encoding="utf-8") + EXIGE_NOTA, encoding="utf-8")
+        return r
+
+
+PRUEBA_VIEJA = '''
+
+@pytest.mark.criterio("F2-C1")
+def test_heredada(api):
+    assert api.post("/api/viejo", json={"monto": 1%s}).status_code == 201
+'''
+VIEJO = '''
+
+@router.post("/viejo", status_code=201)
+def viejo(cuerpo: dict):
+    return cuerpo
+'''
+EXIGE_NOTA = '''
+
+@router.post("/viejo", status_code=201)
+def viejo(cuerpo: dict):
+    from fastapi import HTTPException
+
+    if "nota" not in cuerpo:
+        raise HTTPException(422, "Falta la nota")
+    return cuerpo
+'''
+
+
+@pytest.fixture
+def base_con_choque(base):
+    for archivo, texto in (("tests/test_api.py", PRUEBA_VIEJA % ""), ("app/rutas.py", VIEJO)):
+        (base / archivo).write_text((base / archivo).read_text(encoding="utf-8") + texto, encoding="utf-8")
+    return base
+
+
+@pytest.mark.parametrize("rectifica", [True, False])
+def test_rectificar_desbloquea_solo_con_declaracion(base_con_choque, tmp_path, monkeypatch, rectifica):
+    monkeypatch.setattr(o, "INTENTOS_IMPLEMENTACION", 1)
+    monkeypatch.setattr(o, "INTENTOS_CORRECCION", 1)
+    agente = None
+
+    def crear(trabajo):
+        nonlocal agente
+        agente = OlvidaDeclarar(trabajo, CON_NOTA)
+        agente.rectifica = rectifica
+        return agente
+
+    salida = tmp_path / "salida"
+    pedido = (CON_NOTA / "funcionalidades.md").read_text(encoding="utf-8")
+    fallo = o.fabricar(pedido, salida, crear, base_con_choque)
+    informe = (salida / "INFORME.md").read_text(encoding="utf-8")
+    assert "test_heredada (F2-C1)" in agente.vistas[0] and "test_lista_y_total" not in agente.vistas[0]
+    if rectifica:
+        assert fallo is None
+        assert "No puedes cambiar F1-C2" in agente.vistas[1]
+        assert "Cambia F2-C1: ahora exige nota" in informe
+        assert "ajustado" in (salida / "specs" / "spec.md").read_text(encoding="utf-8")
+    else:
+        assert "no pasa las pruebas" in fallo
+        assert "Cambia F2-C1" not in informe
+
+
+def test_lo_desbloqueado_no_se_borra_ni_abre_lo_demas(base, tmp_path, spec):
+    otra = tmp_path / "otra"
+    c.montar(otra, base)
+    pruebas = otra / "tests" / "test_api.py"
+    texto = pruebas.read_text(encoding="utf-8")
+    libre = {("tests/test_api.py", "test_eliminar_inexistente")}
+    pruebas.write_text(texto.replace("== 404", "in (404, 500)"), encoding="utf-8")
+    assert c.validar_conservadas(base, otra, spec, set(), libre) == []
+    pruebas.write_text(texto.replace("== 15.0", "> 0"), encoding="utf-8")
+    assert "test_lista_y_total" in c.validar_conservadas(base, otra, spec, set(), libre)[0]
+    pruebas.write_text(texto.replace("test_eliminar_inexistente", "test_otra"), encoding="utf-8")
+    assert "no la borres" in c.validar_conservadas(base, otra, spec, set(), libre)[0]
+
+
+def test_bootstrap_local_funciona_y_sale_de_la_plantilla(base, tmp_path, page):
+    css = Path("app/static/vendor/bootstrap/css/bootstrap.min.css")
+    (base / css).write_text("alterado")
+    otra = tmp_path / "otra"
+    c.montar(otra, base)
+    assert (otra / css).read_bytes() == (c.PLANTILLA / css).read_bytes()
+    assert c.analizar_estatico(otra) == []
+    web = otra / "app" / "static"
+    (web / "prueba.html").write_text(
+        '<link rel="stylesheet" href="vendor/bootstrap/css/bootstrap.min.css">'
+        '<button class="btn btn-primary">x</button>'
+        '<span class="glyphicon glyphicon-plus"></span><script src="vendor/jquery/jquery.min.js"></script>'
+        '<script src="vendor/bootstrap/js/bootstrap.min.js"></script>', encoding="utf-8",
+    )
+    page.goto((web / "prueba.html").as_uri())
+    assert page.evaluate("getComputedStyle(document.querySelector('.btn')).backgroundColor") == "rgb(51, 122, 183)"
+    assert page.evaluate("$.fn.modal.Constructor.VERSION") == "3.4.1"
+    assert page.evaluate("document.fonts.load('12px \\'Glyphicons Halflings\\'').then(f => f.length)") == 1

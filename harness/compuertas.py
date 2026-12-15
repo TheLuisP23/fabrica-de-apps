@@ -13,12 +13,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import jsonschema
 
-from permisos import BASE_FIJA, PRUEBAS, puede_escribir
+from permisos import BASE_FIJA, PRUEBAS, VENDOR, puede_escribir
 
 HARNESS = Path(__file__).resolve().parent
 PLANTILLA = HARNESS.parent / "plantilla"
@@ -34,6 +35,24 @@ ESQUEMA_MODIFICACION["properties"]["criterios_reemplazados"] = {
         "additionalProperties": False,
         "required": ["id", "motivo"],
         "properties": {"id": {"type": "string"}, "motivo": {"type": "string"}},
+    },
+}
+# Si una prueba anterior choca con el cambio, el especificador puede declarar que su criterio también cambia.
+ESQUEMA_RECTIFICACION = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["criterios"],
+    "properties": {
+        "criterios": {
+            "type": "array",
+            "description": "Criterios que el cambio pedido obliga a ajustar; vacío si el fallo es del código",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["id", "motivo", "dado", "cuando", "entonces"],
+                "properties": {k: {"type": "string"} for k in ("id", "motivo", "dado", "cuando", "entonces")},
+            },
+        }
     },
 }
 IGNORADOS = {"__pycache__", ".ruff_cache", ".pytest_cache"}
@@ -85,6 +104,8 @@ def montar(destino: Path, base: Path | None = None) -> None:
             shutil.copytree(base / carpeta, destino / carpeta, dirs_exist_ok=True, ignore=ignorar)
         for fijo in (*BASE_FIJA, "tests/conftest.py"):
             shutil.copy2(PLANTILLA / fijo, destino / fijo)
+        shutil.rmtree(destino / VENDOR, ignore_errors=True)
+        shutil.copytree(PLANTILLA / VENDOR, destino / VENDOR)
 
 
 def validar_continuidad(anterior: dict, nueva: dict) -> list[str]:
@@ -243,14 +264,21 @@ def funciones_de_prueba(raiz: Path) -> dict[tuple[str, str], tuple[set[str], str
     return mapa
 
 
-def validar_conservadas(base: Path, trabajo: Path, spec: dict, nuevos: set[str]) -> list[str]:
-    """Las pruebas de lo que no cambia son la red contra regresiones: siguen iguales."""
+def validar_conservadas(
+    base: Path, trabajo: Path, spec: dict, nuevos: set[str], liberadas: Collection[tuple[str, str]] = ()
+) -> list[str]:
+    """Las pruebas de lo que no cambia son la red contra regresiones: siguen iguales.
+
+    `liberadas`: pruebas (archivo, nombre) que el especificador autorizó a ajustar.
+    """
     vigentes = set(criterios(spec)) - nuevos
     ahora = funciones_de_prueba(trabajo)
-    return [
+    errores = [f"{a}: ajusta {n}, pero no la borres ni la renombres" for a, n in sorted(set(liberadas) - set(ahora))]
+    return errores + [
         f"{archivo}: {nombre} comprueba {', '.join(sorted(ids))}, que no cambia: déjala como estaba"
         for (archivo, nombre), (ids, cuerpo) in funciones_de_prueba(base).items()
-        if ids and ids <= vigentes and ahora.get((archivo, nombre), (ids, ""))[1] != cuerpo
+        if ids and ids <= vigentes and (archivo, nombre) not in liberadas
+        and ahora.get((archivo, nombre), (ids, ""))[1] != cuerpo
     ]
 
 
@@ -266,6 +294,31 @@ class Corrida:
             for c in r["criterios"]:
                 mapa.setdefault(c, []).append((nombre, r["ok"] and not r["fallo"]))
         return mapa
+
+
+def congeladas_que_fallan(base: Path, corrida: Corrida, vigentes: set[str]) -> dict[tuple[str, str], set[str]]:
+    """Pruebas de la versión anterior que nadie puede tocar y que fallan con la nueva."""
+    fallidas = {n.split("[")[0] for n, r in corrida.pruebas.items() if r["fallo"] or not r["ok"]}
+    return {
+        (archivo, nombre): ids
+        for (archivo, nombre), (ids, _) in funciones_de_prueba(base).items()
+        if ids and ids <= vigentes and f"{archivo}::{nombre}" in fallidas
+    }
+
+
+def validar_rectificacion(datos: dict, permitidos: set[str]) -> list[str]:
+    """Solo se pueden ajustar criterios cuyas pruebas anteriores están fallando."""
+    try:
+        jsonschema.validate(datos, ESQUEMA_RECTIFICACION)
+    except jsonschema.ValidationError as e:
+        return [f"La respuesta no cumple el esquema en {e.json_path}: {e.message}"]
+    ids = [x["id"] for x in datos["criterios"]]
+    errores = [f"Id repetido: {i}" for i in repetidos(ids)]
+    errores += [
+        f"No puedes cambiar {i}: solo {', '.join(sorted(permitidos))}" for i in sorted(set(ids) - permitidos)
+    ]
+    errores += [f"{x['id']} necesita un motivo" for x in datos["criterios"] if not x["motivo"].strip()]
+    return errores
 
 
 def ejecutar(comando: list[str], carpeta: Path, limite: int = 900, **extra: str) -> tuple[int, str]:
@@ -296,13 +349,19 @@ def correr_pruebas(trabajo: Path, **extra: str) -> Corrida:
 
 
 def fase_roja(
-    trabajo: Path, spec: dict, base: Path | None = None, nuevos: set[str] | None = None, bases: Path | None = None
+    trabajo: Path,
+    spec: dict,
+    base: Path | None = None,
+    nuevos: set[str] | None = None,
+    bases: Path | None = None,
+    ajustados: Collection[str] = (),
 ) -> list[str]:
     """Lo nuevo debe fallar contra la versión anterior: una prueba que ya pasa no comprueba nada.
 
     En una app nueva, la versión anterior es la plantilla vacía y todos los criterios son nuevos.
     Al modificar, además, los criterios que no cambian deben seguir pasando. En `bases` quedan las
-    bases de datos que dejó la versión anterior.
+    bases de datos que dejó la versión anterior. Los `ajustados` (ver Fabrica.rectificar) conservan lo que
+    comprobaban con otra preparación, así que pueden pasar o fallar con la versión anterior.
     """
     nuevos = set(criterios(spec)) if nuevos is None else nuevos
     extra = {"APP_FASE_ROJA": "1"}
@@ -326,7 +385,7 @@ def fase_roja(
         f"El criterio {i} ya pasa con {'la versión anterior' if base else 'la aplicación vacía'}, "
         "así que no comprueba nada nuevo: " + ", ".join(nombre for nombre, _ in r)
         for i, r in resultados.items()
-        if i in nuevos and all(ok for _, ok in r)
+        if i in nuevos and i not in ajustados and all(ok for _, ok in r)
     ]
     errores += [
         f"El criterio {i} no cambia, pero {nombre} falla con la versión anterior: "

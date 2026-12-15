@@ -36,6 +36,7 @@ Una modificación pasa por las mismas etapas, con la versión desplegada como pu
 |---|---|
 | La IA cambia algo que nadie pidió | `validar_continuidad`: todo criterio alterado debe declararse con su motivo |
 | Se debilita una prueba para que pase | `validar_conservadas`: las pruebas de lo que no cambia se comparan con las anteriores |
+| La spec olvidó declarar un criterio que el cambio altera | `rectificar`: el especificador lo declara con su motivo; solo se desbloquean las pruebas anteriores que fallan |
 | La prueba nueva no comprueba nada | Fase roja contra la versión anterior: lo nuevo falla y lo demás pasa |
 | El código nuevo no entiende los datos viejos | `probar_migracion.py` arranca la versión nueva sobre bases de la anterior y cuenta filas |
 | Se edita un esquema ya aplicado | `esquema.sql` y las migraciones existentes quedan congelados |

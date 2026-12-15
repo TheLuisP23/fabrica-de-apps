@@ -48,6 +48,8 @@ class Fabrica:
         self.anterior: dict = {}
         self.reemplazados: list[dict] = []
         self.cambiados: set[str] | None = None  # None = app nueva: todo es nuevo
+        self.rectificados: set[str] = set()
+        self.liberadas: set[tuple[str, str]] = set()
         self.congelados: list[str] = []
         self.bases: Path | None = None
         self.pedido = self.nuevo
@@ -116,10 +118,13 @@ class Fabrica:
             self.reemplazados = spec.pop("criterios_reemplazados")
             self.cambiados = c.cambiados(self.anterior, spec)
         self.spec = spec
+        self.escribir_spec()
+
+    def escribir_spec(self) -> None:
         carpeta = self.trabajo / "specs"
         carpeta.mkdir(exist_ok=True)
-        (carpeta / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
-        (carpeta / "spec.md").write_text(c.spec_a_markdown(spec, self.pedido), encoding="utf-8")
+        (carpeta / "spec.json").write_text(json.dumps(self.spec, ensure_ascii=False, indent=2), encoding="utf-8")
+        (carpeta / "spec.md").write_text(c.spec_a_markdown(self.spec, self.pedido), encoding="utf-8")
 
     # 2. Spec -> pruebas que fallan
     def escribir_pruebas(self, prompt: str, etapa: str) -> None:
@@ -130,8 +135,12 @@ class Fabrica:
             candado.verificar()
             errores = c.validar_trazabilidad(self.trabajo, self.spec)
             if self.base and not errores:
-                errores = c.validar_conservadas(self.base, self.trabajo, self.spec, self.cambiados)
-            errores = errores or c.fase_roja(self.trabajo, self.spec, self.base, self.cambiados, self.bases)
+                errores = c.validar_conservadas(
+                    self.base, self.trabajo, self.spec, self.cambiados - self.rectificados, self.liberadas
+                )
+            errores = errores or c.fase_roja(
+                self.trabajo, self.spec, self.base, self.cambiados, self.bases, self.rectificados
+            )
             self.anotar(etapa, intento, errores)
             if not errores:
                 return
@@ -157,6 +166,57 @@ class Fabrica:
             prompt = f"La verificación del harness encontró esto. Corrígelo:\n{lista(alterados + fallos)}"
         return fallos, sesion, explicacion
 
+    def rectificar(self, fallos: list[str]) -> str:
+        """Si el cambio choca con pruebas anteriores, el especificador decide si su criterio también cambia.
+
+        Sin esto no hay salida cuando la spec olvidó declararlo: el código no puede cumplir las dos cosas y
+        QA tiene prohibido tocar esas pruebas. Devuelve lo que QA debe saber, o "" si no hubo ajustes.
+        """
+        vigentes = set(c.criterios(self.spec)) - self.cambiados
+        chocan = c.congeladas_que_fallan(self.base, self.corrida, vigentes)
+        if not chocan:
+            return ""
+        permitidos = set().union(*chocan.values())
+        pruebas = [f"{archivo}: {nombre} ({', '.join(sorted(ids))})" for (archivo, nombre), ids in chocan.items()]
+        prompt = (
+            "La app se está modificando según specs/spec.md. Estas pruebas de la versión anterior fallan con la nueva "
+            "y están bloqueadas porque la spec dice que su criterio no cambia. Léelas en tests/ y decide caso por "
+            "caso:\n"
+            "- Si la prueba, incluida su preparación, es incompatible con los cambios pedidos, devuelve su criterio: "
+            "el motivo y el texto ajustado con lo mínimo (normalmente, la preparación en «dado»). Conserva lo que "
+            "el criterio comprueba.\n"
+            "- Si la app podría cumplir a la vez la prueba y el cambio pedido, el fallo es del código: no la "
+            f"incluyas.\n\nPruebas:\n{lista(pruebas)}\n\nFallos:\n{lista(fallos)[-10000:]}"
+        )
+        sesion = None
+        for intento in range(1, INTENTOS_SPEC + 1):
+            r = self.agente.ejecutar("especificador", prompt, c.ESQUEMA_RECTIFICACION, sesion)
+            sesion = r.sesion
+            errores = c.validar_rectificacion(r.datos or {}, permitidos)
+            self.anotar("Rectificación de la spec", intento, errores)
+            if not errores:
+                break
+            prompt = f"La respuesta no pasó la validación. Corrígela:\n{lista(errores)}"
+        else:
+            raise CompuertaCerrada("No se obtuvo una rectificación válida de la spec")
+        ajustes = r.datos["criterios"]
+        if not ajustes:
+            return ""
+        actuales = c.criterios(self.spec)
+        for a in ajustes:
+            actuales[a["id"]].update({k: a[k] for k in ("dado", "cuando", "entonces")})
+            self.reemplazados.append({"id": a["id"], "motivo": a["motivo"]})
+        self.rectificados = {a["id"] for a in ajustes}
+        self.cambiados |= self.rectificados
+        self.liberadas = {prueba for prueba, ids in chocan.items() if ids & self.rectificados}
+        self.escribir_spec()
+        nombres = ", ".join(sorted(nombre for _, nombre in self.liberadas))
+        return (
+            f"El especificador ajustó {', '.join(sorted(self.rectificados))} en specs/spec.md porque el cambio pedido "
+            f"los altera. Adapta estas pruebas y conserva lo que comprueban: {nombres}. "
+            "Las demás pruebas anteriores siguen bloqueadas.\n\n"
+        )
+
     def construir(self) -> str | None:
         prompt = "Implementa la aplicación de specs/spec.md hasta que pasen todas las pruebas."
         if self.base:
@@ -170,15 +230,16 @@ class Fabrica:
         fallos, sesion, explicacion = self.implementar(prompt, INTENTOS_IMPLEMENTACION)
         if fallos:
             # Puede que la prueba esté mal y no el código: QA lo decide con la spec en la mano.
+            ajuste = self.rectificar(fallos) if self.base else ""
             self.escribir_pruebas(
-                "El implementador no logra pasar algunas pruebas. Compara cada fallo con specs/spec.md. "
+                ajuste + "El implementador no logra pasar algunas pruebas. Compara cada fallo con specs/spec.md. "
                 "Corrige solo las pruebas que contradicen la spec o exigen algo que no dice; las que son "
                 "correctas déjalas intactas, aunque fallen.\n\n"
                 f"Fallos:\n{lista(fallos)[-10000:]}\n\nExplicación del implementador:\n{explicacion[-3000:]}",
                 "Arbitraje de pruebas",
             )
             fallos, sesion, _ = self.implementar(
-                "QA revisó las pruebas contra la spec. Vuelve a leerlas y termina la implementación.",
+                "QA revisó las pruebas contra la spec. Vuelve a leer ambas y termina la implementación.",
                 INTENTOS_CORRECCION,
                 sesion,
             )

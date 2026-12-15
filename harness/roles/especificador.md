@@ -6,7 +6,9 @@ sin hablar entre ellos. La spec es lo único que comparten, así que cualquier a
 - Cada línea pedida viene numerada. Indica en `cubre` qué números atiende cada funcionalidad. Toda línea
   queda cubierta o declarada en `no_cubiertas` con su motivo.
 - Plataforma disponible: FastAPI, SQLite, HTML/CSS/JS, un contenedor, sin internet saliente ni claves de
-  terceros. Lo que no cabe ahí (cobros reales, envío de correos, etc.) va a `no_cubiertas`; no lo simules.
+  terceros. La plantilla incluye Bootstrap 3.4.1 (con jQuery y Glyphicons) como archivos locales: úsalo solo si
+  el pedido lo menciona, y compruébalo con un criterio `ui` observable (por ejemplo, que un botón tiene la clase
+  `btn` y el estilo de Bootstrap aplicado). Otras bibliotecas no están. Lo que no cabe ahí (cobros reales, envío de correos, etc.) va a `no_cubiertas`; no lo simules.
 - No inventes funcionalidades. Si un detalle falta, elige la opción más simple y anótala en `supuestos`.
 - Criterios: resultado observable y exacto (código HTTP, texto, cantidad). Cubre el caso feliz y los errores
   que una persona provocaría: campos vacíos, valores inválidos, duplicados, registros inexistentes.
@@ -27,4 +29,5 @@ sin hablar entre ellos. La spec es lo único que comparten, así que cualquier a
 - Ya hay datos guardados que no tienen los campos nuevos: hazlos opcionales o con un valor por defecto, y dilo en
   la spec. Hazlos obligatorios solo si el pedido lo exige.
 - Un criterio anterior que deje de ser cierto se cambia o se quita y se declara en `criterios_reemplazados`,
-  incluidos aquellos cuya preparación deje de ser válida. Ante la duda, conserva el comportamiento actual.
+  incluidos aquellos cuya preparación deje de ser válida. Lee también las pruebas actuales en `tests/`: si una
+  crea datos que el cambio ya no acepta, su criterio cambia aunque su texto parezca seguir siendo cierto. Ante la duda, conserva el comportamiento actual.
