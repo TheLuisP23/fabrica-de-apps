@@ -5,20 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reportes · Mis Gastos</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap5/css/bootstrap.min.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+  <nav class="navbar navbar-expand bg-body-tertiary border-bottom barra" data-testid="navegacion" aria-label="Principal">
     <div class="container">
-      <div class="navbar-header">
-        <a class="navbar-brand" href="/">Mis Gastos</a>
-      </div>
-      <ul class="nav navbar-nav">
-        <li><a href="/" data-testid="nav-gastos">Gastos</a></li>
-        <li><a href="/ingresos.html" data-testid="nav-ingresos">Ingresos</a></li>
-        <li><a href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
-        <li class="active"><a href="/reportes.html" data-testid="nav-reportes" aria-current="page">Reportes</a></li>
+      <a class="navbar-brand fw-bold" href="/">Mis Gastos</a>
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="/" data-testid="nav-gastos">Gastos</a></li>
+        <li class="nav-item"><a class="nav-link" href="/ingresos.html" data-testid="nav-ingresos">Ingresos</a></li>
+        <li class="nav-item"><a class="nav-link" href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
+        <li class="nav-item"><a class="nav-link active" href="/reportes.html" data-testid="nav-reportes" aria-current="page">Reportes</a></li>
       </ul>
     </div>
   </nav>
@@ -31,13 +29,13 @@
 
     <p id="reportes-error" class="alert alert-danger error" role="alert" hidden></p>
 
-    <div class="row">
+    <div class="row g-4">
       <div class="col-md-6">
-        <section class="panel panel-default" aria-labelledby="titulo-rep-gastos">
-          <div class="panel-heading">
-            <h2 id="titulo-rep-gastos" class="panel-title">Gastos por categoría</h2>
+        <section class="card tarjeta h-100" aria-labelledby="titulo-rep-gastos">
+          <div class="card-header">
+            <h2 id="titulo-rep-gastos" class="tarjeta-titulo">Gastos por categoría</h2>
           </div>
-          <div class="panel-body">
+          <div class="card-body">
             <p class="total">Total <span data-testid="reporte-gastos-total" class="total-cifra">0.00</span></p>
             <p data-testid="reporte-gastos-vacio" class="vacio" hidden>No hay gastos para mostrar</p>
             <div data-testid="reporte-gastos-grafico" class="grafico"></div>
@@ -45,11 +43,11 @@
         </section>
       </div>
       <div class="col-md-6">
-        <section class="panel panel-default" aria-labelledby="titulo-rep-ingresos">
-          <div class="panel-heading">
-            <h2 id="titulo-rep-ingresos" class="panel-title">Ingresos por categoría</h2>
+        <section class="card tarjeta h-100" aria-labelledby="titulo-rep-ingresos">
+          <div class="card-header">
+            <h2 id="titulo-rep-ingresos" class="tarjeta-titulo">Ingresos por categoría</h2>
           </div>
-          <div class="panel-body">
+          <div class="card-body">
             <p class="total">Total <span data-testid="reporte-ingresos-total" class="total-cifra">0.00</span></p>
             <p data-testid="reporte-ingresos-vacio" class="vacio" hidden>No hay ingresos para mostrar</p>
             <div data-testid="reporte-ingresos-grafico" class="grafico"></div>

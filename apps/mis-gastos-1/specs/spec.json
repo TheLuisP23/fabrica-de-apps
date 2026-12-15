@@ -1,7 +1,7 @@
 {
   "nombre": "Mis Gastos",
   "slug": "mis-gastos",
-  "resumen": "Aplicación para registrar gastos e ingresos, con interfaz en Bootstrap 3 y varias pantallas que se recorren desde una barra de navegación. Gastos (/) registra gastos con monto y categoría de gasto. Ingresos (/ingresos.html) registra ingresos con monto y categoría de ingreso, que puede ser un tipo de ingreso o una billetera. Categorías (/categorias.html) permite crear categorías propias de gasto y de ingreso. Reportes (/reportes.html) muestra totales y gráficos de barras por categoría de los gastos y los ingresos. Las listas muestran primero lo más reciente.",
+  "resumen": "Aplicación para registrar gastos e ingresos, con interfaz en Bootstrap 5 y varias pantallas que se recorren desde una barra de navegación. Gastos (/) registra gastos con monto y categoría de gasto. Ingresos (/ingresos.html) registra ingresos con monto y categoría de ingreso, que puede ser un tipo de ingreso o una billetera. Categorías (/categorias.html) permite crear categorías propias de gasto y de ingreso. Reportes (/reportes.html) muestra totales y gráficos de barras por categoría de los gastos y los ingresos. Las listas muestran primero lo más reciente.",
   "funcionalidades": [
     {
       "id": "F1",
@@ -122,24 +122,31 @@
     {
       "id": "F2",
       "cubre": [
-        2
+        7
       ],
-      "titulo": "Interfaz con Bootstrap 3",
-      "historia": "Como persona que usa la app quiero una interfaz con el estilo de Bootstrap 3 para que se vea ordenada y consistente",
+      "titulo": "Interfaz con Bootstrap 5",
+      "historia": "Como persona que usa la app quiero una interfaz con el estilo de Bootstrap 5 en todas las pantallas para que se vea ordenada, moderna y consistente",
       "criterios": [
         {
           "id": "F2-C1",
           "via": "ui",
           "dado": "la página principal (/) está abierta",
-          "cuando": "se inspeccionan gasto-guardar, gasto-monto y navegacion",
-          "entonces": "gasto-guardar tiene las clases \"btn\" y \"btn-primary\" y su estilo calculado background-color es \"rgb(51, 122, 183)\"; gasto-monto tiene la clase \"form-control\"; navegacion tiene las clases \"navbar\" y \"navbar-default\""
+          "cuando": "se inspeccionan gasto-guardar, gasto-monto, navegacion y nav-gastos",
+          "entonces": "gasto-guardar tiene las clases \"btn\" y \"btn-primary\" y su estilo calculado background-color es \"rgb(13, 110, 253)\"; gasto-monto tiene la clase \"form-control\"; navegacion tiene las clases \"navbar\" y \"navbar-expand\" y no tiene la clase \"navbar-default\"; nav-gastos tiene la clase \"nav-link\""
         },
         {
           "id": "F2-C2",
           "via": "ui",
           "dado": "se abre /ingresos.html y luego /categorias.html",
           "cuando": "se inspeccionan ingreso-guardar y categoria-guardar",
-          "entonces": "ambos botones tienen las clases \"btn\" y \"btn-primary\" con background-color calculado \"rgb(51, 122, 183)\"; ingreso-monto y categoria-nombre tienen la clase \"form-control\"; en /ingresos.html, /categorias.html y /reportes.html existe 1 elemento navegacion con la clase \"navbar\""
+          "entonces": "ambos botones tienen las clases \"btn\" y \"btn-primary\" con background-color calculado \"rgb(13, 110, 253)\"; ingreso-monto y categoria-nombre tienen la clase \"form-control\"; en /ingresos.html, /categorias.html y /reportes.html existe 1 elemento navegacion con las clases \"navbar\" y \"navbar-expand\""
+        },
+        {
+          "id": "F2-C3",
+          "via": "ui",
+          "dado": "se abre cada una de las 4 páginas: /, /ingresos.html, /categorias.html y /reportes.html",
+          "cuando": "se inspeccionan los elementos link y script del documento",
+          "entonces": "en cada página hay exactamente 1 elemento link cuyo atributo href contiene \"vendor/bootstrap5/css/bootstrap.min.css\", 0 elementos link cuyo href contiene \"vendor/bootstrap/css/\" (Bootstrap 3) y 0 elementos script cuyo src contiene \"jquery\" o \"vendor/bootstrap/js/\""
         }
       ]
     },
@@ -417,7 +424,12 @@
       ]
     }
   ],
-  "no_cubiertas": [],
+  "no_cubiertas": [
+    {
+      "numero": 2,
+      "motivo": "Reemplazada por la línea 7: la interfaz deja de usar Bootstrap 3 y pasa a Bootstrap 5 en todas las pantallas (cubierta por F2)"
+    }
+  ],
   "entidades": [
     {
       "nombre": "Gasto",
@@ -542,27 +554,27 @@
     {
       "testid": "navegacion",
       "elemento": "nav, único en cada una de las 4 páginas (/, /ingresos.html, /categorias.html, /reportes.html)",
-      "comportamiento": "Barra de navegación de Bootstrap 3 con clases \"navbar navbar-default\". Contiene nav-gastos, nav-ingresos, nav-categorias y nav-reportes, siempre visibles (sin menú colapsable ni botón de hamburguesa)"
+      "comportamiento": "Barra de navegación de Bootstrap 5 con clases \"navbar navbar-expand bg-body-tertiary\" (sin \"navbar-default\"). Contiene una ul con clase \"navbar-nav\" con nav-gastos, nav-ingresos, nav-categorias y nav-reportes, siempre visibles (sin menú colapsable ni botón de hamburguesa)"
     },
     {
       "testid": "nav-gastos",
       "elemento": "a, único en cada página, dentro de navegacion",
-      "comportamiento": "Texto \"Gastos\"; href=\"/\""
+      "comportamiento": "Clase \"nav-link\". Texto \"Gastos\"; href=\"/\""
     },
     {
       "testid": "nav-ingresos",
       "elemento": "a, único en cada página, dentro de navegacion",
-      "comportamiento": "Texto \"Ingresos\"; href=\"/ingresos.html\""
+      "comportamiento": "Clase \"nav-link\". Texto \"Ingresos\"; href=\"/ingresos.html\""
     },
     {
       "testid": "nav-categorias",
       "elemento": "a, único en cada página, dentro de navegacion",
-      "comportamiento": "Texto \"Categorías\"; href=\"/categorias.html\""
+      "comportamiento": "Clase \"nav-link\". Texto \"Categorías\"; href=\"/categorias.html\""
     },
     {
       "testid": "nav-reportes",
       "elemento": "a, único en cada página, dentro de navegacion",
-      "comportamiento": "Texto \"Reportes\"; href=\"/reportes.html\""
+      "comportamiento": "Clase \"nav-link\". Texto \"Reportes\"; href=\"/reportes.html\""
     },
     {
       "testid": "pantalla-titulo",
@@ -577,7 +589,7 @@
     {
       "testid": "gasto-tipo",
       "elemento": "select, único, en /",
-      "comportamiento": "Clase \"form-control\". Al cargar la página pide GET /api/categorias?clase=gasto. Primera opción \"Elige una categoría\" con value \"\" (seleccionada por defecto), seguida de una option por cada categoría de gasto en orden de id ascendente, con value y texto iguales al nombre. Vuelve a value \"\" tras guardar con éxito"
+      "comportamiento": "Clase \"form-select\" o \"form-control\" de Bootstrap 5. Al cargar la página pide GET /api/categorias?clase=gasto. Primera opción \"Elige una categoría\" con value \"\" (seleccionada por defecto), seguida de una option por cada categoría de gasto en orden de id ascendente, con value y texto iguales al nombre. Vuelve a value \"\" tras guardar con éxito"
     },
     {
       "testid": "gasto-sin-categorias",
@@ -587,7 +599,7 @@
     {
       "testid": "gasto-guardar",
       "elemento": "button, único, en /",
-      "comportamiento": "Clases \"btn btn-primary\" (fondo calculado rgb(51, 122, 183)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en gasto-error \"El monto debe ser mayor que 0\"; si no, si gasto-tipo tiene value \"\" muestra \"El tipo de gasto es obligatorio\"; si no, hace POST /api/gastos con {monto, tipo} y al recibir 201 limpia el error, vacía gasto-monto, devuelve gasto-tipo a \"\" y recarga la lista. Si el servidor responde 422 muestra \"Datos inválidos\" en gasto-error"
+      "comportamiento": "Clases \"btn btn-primary\" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en gasto-error \"El monto debe ser mayor que 0\"; si no, si gasto-tipo tiene value \"\" muestra \"El tipo de gasto es obligatorio\"; si no, hace POST /api/gastos con {monto, tipo} y al recibir 201 limpia el error, vacía gasto-monto, devuelve gasto-tipo a \"\" y recarga la lista. Si el servidor responde 422 muestra \"Datos inválidos\" en gasto-error"
     },
     {
       "testid": "gasto-error",
@@ -627,7 +639,7 @@
     {
       "testid": "ingreso-tipo",
       "elemento": "select, único, en /ingresos.html",
-      "comportamiento": "Etiqueta visible \"Tipo o billetera\". Clase \"form-control\". Al cargar pide GET /api/categorias?clase=ingreso. Primera opción \"Elige una categoría\" con value \"\" (seleccionada por defecto), seguida de una option por cada categoría de ingreso en orden de id ascendente, con value y texto iguales al nombre. Vuelve a \"\" tras guardar con éxito"
+      "comportamiento": "Etiqueta visible \"Tipo o billetera\". Clase \"form-select\" o \"form-control\" de Bootstrap 5. Al cargar pide GET /api/categorias?clase=ingreso. Primera opción \"Elige una categoría\" con value \"\" (seleccionada por defecto), seguida de una option por cada categoría de ingreso en orden de id ascendente, con value y texto iguales al nombre. Vuelve a \"\" tras guardar con éxito"
     },
     {
       "testid": "ingreso-sin-categorias",
@@ -637,7 +649,7 @@
     {
       "testid": "ingreso-guardar",
       "elemento": "button, único, en /ingresos.html",
-      "comportamiento": "Clases \"btn btn-primary\". Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en ingreso-error \"El monto debe ser mayor que 0\"; si no, si ingreso-tipo tiene value \"\" muestra \"El tipo de ingreso es obligatorio\"; si no, hace POST /api/ingresos y al recibir 201 limpia el error, vacía ingreso-monto, devuelve ingreso-tipo a \"\" y recarga la lista. Si el servidor responde 422 muestra \"Datos inválidos\""
+      "comportamiento": "Clases \"btn btn-primary\" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en ingreso-error \"El monto debe ser mayor que 0\"; si no, si ingreso-tipo tiene value \"\" muestra \"El tipo de ingreso es obligatorio\"; si no, hace POST /api/ingresos y al recibir 201 limpia el error, vacía ingreso-monto, devuelve ingreso-tipo a \"\" y recarga la lista. Si el servidor responde 422 muestra \"Datos inválidos\""
     },
     {
       "testid": "ingreso-error",
@@ -677,12 +689,12 @@
     {
       "testid": "categoria-clase",
       "elemento": "select, único, en /categorias.html",
-      "comportamiento": "Clase \"form-control\". Dos opciones: value \"gasto\" texto \"Gasto\" (seleccionada por defecto) y value \"ingreso\" texto \"Ingreso\". Conserva su valor tras guardar"
+      "comportamiento": "Clase \"form-select\" o \"form-control\" de Bootstrap 5. Dos opciones: value \"gasto\" texto \"Gasto\" (seleccionada por defecto) y value \"ingreso\" texto \"Ingreso\". Conserva su valor tras guardar"
     },
     {
       "testid": "categoria-guardar",
       "elemento": "button, único, en /categorias.html",
-      "comportamiento": "Clases \"btn btn-primary\". Si categoria-nombre está vacío tras recortar muestra en categoria-error \"El nombre de la categoría es obligatorio\"; si no, hace POST /api/categorias con {nombre, clase}; con 201 limpia el error, vacía categoria-nombre y recarga ambas listas; con 409 muestra \"Ya existe una categoría con ese nombre\"; con 422 muestra \"Datos inválidos\""
+      "comportamiento": "Clases \"btn btn-primary\" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Si categoria-nombre está vacío tras recortar muestra en categoria-error \"El nombre de la categoría es obligatorio\"; si no, hace POST /api/categorias con {nombre, clase}; con 201 limpia el error, vacía categoria-nombre y recarga ambas listas; con 409 muestra \"Ya existe una categoría con ese nombre\"; con 422 muestra \"Datos inválidos\""
     },
     {
       "testid": "categoria-error",
@@ -752,7 +764,7 @@
     {
       "testid": "reporte-gasto-barra",
       "elemento": "div, uno por reporte-gasto-fila",
-      "comportamiento": "Barra de Bootstrap con clase \"progress-bar\"; su estilo en línea width es el mismo porcentaje (element.style.width, ej. \"73%\")"
+      "comportamiento": "Barra de Bootstrap 5 con clase \"progress-bar\"; su estilo en línea width es el mismo porcentaje (element.style.width, ej. \"73%\")"
     },
     {
       "testid": "reporte-gastos-vacio",
@@ -792,7 +804,7 @@
     {
       "testid": "reporte-ingreso-barra",
       "elemento": "div, uno por reporte-ingreso-fila",
-      "comportamiento": "Barra de Bootstrap con clase \"progress-bar\"; su estilo en línea width es el mismo porcentaje (ej. \"80%\")"
+      "comportamiento": "Barra de Bootstrap 5 con clase \"progress-bar\"; su estilo en línea width es el mismo porcentaje (ej. \"80%\")"
     },
     {
       "testid": "reporte-ingresos-vacio",
@@ -808,7 +820,8 @@
     "Categorías predefinidas: solo existen las que crea la persona",
     "Billeteras con saldo propio o transferencias entre billeteras",
     "Monedas y símbolos de moneda",
-    "Usuarios y login"
+    "Usuarios y login",
+    "Iconos (Bootstrap 5 local no incluye iconos) y tema oscuro"
   ],
   "supuestos": [
     "El tipo de gasto ya no es texto libre: debe ser el nombre de una categoría de gasto creada por la persona. Se sigue guardando como texto en el campo tipo, así el JSON de gastos no cambia",
@@ -819,7 +832,10 @@
     "No hay moneda; el monto se muestra como número sin símbolo",
     "Las pantallas son páginas HTML separadas: / (Gastos), /ingresos.html, /categorias.html y /reportes.html, enlazadas por una barra de navegación de Bootstrap",
     "Los nombres de categoría se comparan de forma exacta tras recortar espacios (\"Comida\" y \"comida\" son distintas); para duplicados se responde 409",
-    "Los gráficos son barras horizontales con el componente progress de Bootstrap 3; el ancho de cada barra es el porcentaje entero del total de su clase",
-    "Cambios de base de datos en app/migraciones/001.sql: se agregan las tablas categorias e ingresos; la tabla gastos no cambia"
+    "Los gráficos son barras horizontales con el componente progress de Bootstrap 5; el ancho de cada barra es el porcentaje entero del total de su clase",
+    "Cambios de base de datos en app/migraciones/001.sql: se agregan las tablas categorias e ingresos; la tabla gastos no cambia",
+    "El cambio a Bootstrap 5 es solo visual: las 4 páginas enlazan vendor/bootstrap5/css/bootstrap.min.css (antes de styles.css) y dejan de enlazar Bootstrap 3 y jQuery; como no se usan componentes con JavaScript (sin menú colapsable), no hace falta cargar bootstrap.bundle.min.js. No cambian la API, los textos, los data-testid ni la base de datos (no hay migración nueva)",
+    "Con Bootstrap 5 la barra usa \"navbar navbar-expand bg-body-tertiary\" en lugar de \"navbar navbar-default\" (que no existe en Bootstrap 5) y los enlaces usan \"nav-link\"; el color primario pasa de rgb(51, 122, 183) a rgb(13, 110, 253)",
+    "styles.css no debe sobrescribir el color de fondo de los botones btn-primary"
   ]
 }

@@ -1,6 +1,6 @@
 # Mis Gastos
 
-Aplicación para registrar gastos e ingresos, con interfaz en Bootstrap 3 y varias pantallas que se recorren desde una barra de navegación. Gastos (/) registra gastos con monto y categoría de gasto. Ingresos (/ingresos.html) registra ingresos con monto y categoría de ingreso, que puede ser un tipo de ingreso o una billetera. Categorías (/categorias.html) permite crear categorías propias de gasto y de ingreso. Reportes (/reportes.html) muestra totales y gráficos de barras por categoría de los gastos y los ingresos. Las listas muestran primero lo más reciente.
+Aplicación para registrar gastos e ingresos, con interfaz en Bootstrap 5 y varias pantallas que se recorren desde una barra de navegación. Gastos (/) registra gastos con monto y categoría de gasto. Ingresos (/ingresos.html) registra ingresos con monto y categoría de ingreso, que puede ser un tipo de ingreso o una billetera. Categorías (/categorias.html) permite crear categorías propias de gasto y de ingreso. Reportes (/reportes.html) muestra totales y gráficos de barras por categoría de los gastos y los ingresos. Las listas muestran primero lo más reciente.
 
 ## Pedido original
 
@@ -10,6 +10,7 @@ Aplicación para registrar gastos e ingresos, con interfaz en Bootstrap 3 y vari
 4. Indicar en cada ingreso el tipo de ingreso o a qué billetera pertenece
 5. Crear yo mismo las categorías, tanto para gastos como para ingresos, y usarlas al registrarlos
 6. Ver reportes visuales con gráficos de mis gastos e ingresos
+7. Cambiar el estilo de la interfaz de Bootstrap 3 a Bootstrap 5 en todas las pantallas
 
 ## F1 · Registrar y ver gastos
 
@@ -31,12 +32,13 @@ Como persona que controla su dinero quiero anotar cuánto gasté y en qué tipo 
 - **F1-C14** (ui) — **Dado** existen, creadas por API en este orden, la categoría de gasto "Comida", la de ingreso "Sueldo" y la de gasto "Ocio", **cuando** se abre (o recarga) la página principal, **entonces** el select gasto-tipo tiene exactamente 3 opciones en este orden: "Elige una categoría" (value "", seleccionada), "Comida" (value "Comida") y "Ocio" (value "Ocio"); no hay opción "Sueldo"; gasto-sin-categorias no está visible
 - **F1-C15** (ui) — **Dado** no existe ninguna categoría de gasto, **cuando** se abre la página principal, **entonces** gasto-sin-categorias es visible con el texto "Primero crea una categoría de gastos en Categorías" y gasto-tipo tiene solo la opción "Elige una categoría"
 
-## F2 · Interfaz con Bootstrap 3
+## F2 · Interfaz con Bootstrap 5
 
-Como persona que usa la app quiero una interfaz con el estilo de Bootstrap 3 para que se vea ordenada y consistente _(líneas 2)_
+Como persona que usa la app quiero una interfaz con el estilo de Bootstrap 5 en todas las pantallas para que se vea ordenada, moderna y consistente _(líneas 7)_
 
-- **F2-C1** (ui) — **Dado** la página principal (/) está abierta, **cuando** se inspeccionan gasto-guardar, gasto-monto y navegacion, **entonces** gasto-guardar tiene las clases "btn" y "btn-primary" y su estilo calculado background-color es "rgb(51, 122, 183)"; gasto-monto tiene la clase "form-control"; navegacion tiene las clases "navbar" y "navbar-default"
-- **F2-C2** (ui) — **Dado** se abre /ingresos.html y luego /categorias.html, **cuando** se inspeccionan ingreso-guardar y categoria-guardar, **entonces** ambos botones tienen las clases "btn" y "btn-primary" con background-color calculado "rgb(51, 122, 183)"; ingreso-monto y categoria-nombre tienen la clase "form-control"; en /ingresos.html, /categorias.html y /reportes.html existe 1 elemento navegacion con la clase "navbar"
+- **F2-C1** (ui) — **Dado** la página principal (/) está abierta, **cuando** se inspeccionan gasto-guardar, gasto-monto, navegacion y nav-gastos, **entonces** gasto-guardar tiene las clases "btn" y "btn-primary" y su estilo calculado background-color es "rgb(13, 110, 253)"; gasto-monto tiene la clase "form-control"; navegacion tiene las clases "navbar" y "navbar-expand" y no tiene la clase "navbar-default"; nav-gastos tiene la clase "nav-link"
+- **F2-C2** (ui) — **Dado** se abre /ingresos.html y luego /categorias.html, **cuando** se inspeccionan ingreso-guardar y categoria-guardar, **entonces** ambos botones tienen las clases "btn" y "btn-primary" con background-color calculado "rgb(13, 110, 253)"; ingreso-monto y categoria-nombre tienen la clase "form-control"; en /ingresos.html, /categorias.html y /reportes.html existe 1 elemento navegacion con las clases "navbar" y "navbar-expand"
+- **F2-C3** (ui) — **Dado** se abre cada una de las 4 páginas: /, /ingresos.html, /categorias.html y /reportes.html, **cuando** se inspeccionan los elementos link y script del documento, **entonces** en cada página hay exactamente 1 elemento link cuyo atributo href contiene "vendor/bootstrap5/css/bootstrap.min.css", 0 elementos link cuyo href contiene "vendor/bootstrap/css/" (Bootstrap 3) y 0 elementos script cuyo src contiene "jquery" o "vendor/bootstrap/js/"
 
 ## F3 · Pantallas y navegación
 
@@ -179,16 +181,16 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 
 | data-testid | Elemento | Comportamiento |
 |---|---|---|
-| `navegacion` | nav, único en cada una de las 4 páginas (/, /ingresos.html, /categorias.html, /reportes.html) | Barra de navegación de Bootstrap 3 con clases "navbar navbar-default". Contiene nav-gastos, nav-ingresos, nav-categorias y nav-reportes, siempre visibles (sin menú colapsable ni botón de hamburguesa) |
-| `nav-gastos` | a, único en cada página, dentro de navegacion | Texto "Gastos"; href="/" |
-| `nav-ingresos` | a, único en cada página, dentro de navegacion | Texto "Ingresos"; href="/ingresos.html" |
-| `nav-categorias` | a, único en cada página, dentro de navegacion | Texto "Categorías"; href="/categorias.html" |
-| `nav-reportes` | a, único en cada página, dentro de navegacion | Texto "Reportes"; href="/reportes.html" |
+| `navegacion` | nav, único en cada una de las 4 páginas (/, /ingresos.html, /categorias.html, /reportes.html) | Barra de navegación de Bootstrap 5 con clases "navbar navbar-expand bg-body-tertiary" (sin "navbar-default"). Contiene una ul con clase "navbar-nav" con nav-gastos, nav-ingresos, nav-categorias y nav-reportes, siempre visibles (sin menú colapsable ni botón de hamburguesa) |
+| `nav-gastos` | a, único en cada página, dentro de navegacion | Clase "nav-link". Texto "Gastos"; href="/" |
+| `nav-ingresos` | a, único en cada página, dentro de navegacion | Clase "nav-link". Texto "Ingresos"; href="/ingresos.html" |
+| `nav-categorias` | a, único en cada página, dentro de navegacion | Clase "nav-link". Texto "Categorías"; href="/categorias.html" |
+| `nav-reportes` | a, único en cada página, dentro de navegacion | Clase "nav-link". Texto "Reportes"; href="/reportes.html" |
 | `pantalla-titulo` | h1, único en cada página | Título de la pantalla: "Gastos" en /, "Ingresos" en /ingresos.html, "Categorías" en /categorias.html, "Reportes" en /reportes.html |
 | `gasto-monto` | input type=number (step=0.01), único, en / | Campo para el monto del gasto, con clase "form-control". Se vacía tras guardar con éxito |
-| `gasto-tipo` | select, único, en / | Clase "form-control". Al cargar la página pide GET /api/categorias?clase=gasto. Primera opción "Elige una categoría" con value "" (seleccionada por defecto), seguida de una option por cada categoría de gasto en orden de id ascendente, con value y texto iguales al nombre. Vuelve a value "" tras guardar con éxito |
+| `gasto-tipo` | select, único, en / | Clase "form-select" o "form-control" de Bootstrap 5. Al cargar la página pide GET /api/categorias?clase=gasto. Primera opción "Elige una categoría" con value "" (seleccionada por defecto), seguida de una option por cada categoría de gasto en orden de id ascendente, con value y texto iguales al nombre. Vuelve a value "" tras guardar con éxito |
 | `gasto-sin-categorias` | p, único, en / | Visible con el texto "Primero crea una categoría de gastos en Categorías" solo cuando no existe ninguna categoría de gasto; oculto en caso contrario |
-| `gasto-guardar` | button, único, en / | Clases "btn btn-primary" (fondo calculado rgb(51, 122, 183)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en gasto-error "El monto debe ser mayor que 0"; si no, si gasto-tipo tiene value "" muestra "El tipo de gasto es obligatorio"; si no, hace POST /api/gastos con {monto, tipo} y al recibir 201 limpia el error, vacía gasto-monto, devuelve gasto-tipo a "" y recarga la lista. Si el servidor responde 422 muestra "Datos inválidos" en gasto-error |
+| `gasto-guardar` | button, único, en / | Clases "btn btn-primary" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en gasto-error "El monto debe ser mayor que 0"; si no, si gasto-tipo tiene value "" muestra "El tipo de gasto es obligatorio"; si no, hace POST /api/gastos con {monto, tipo} y al recibir 201 limpia el error, vacía gasto-monto, devuelve gasto-tipo a "" y recarga la lista. Si el servidor responde 422 muestra "Datos inválidos" en gasto-error |
 | `gasto-error` | p, único | Mensaje de error de validación. Oculto o con texto vacío cuando no hay error |
 | `gastos-lista` | ul, único | Contiene un gasto-item por cada gasto, del más reciente al más antiguo |
 | `gasto-item` | li, se repite por cada gasto | Fila de un gasto; contiene gasto-item-monto y gasto-item-tipo |
@@ -196,9 +198,9 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 | `gasto-item-tipo` | span, uno por cada gasto-item | Muestra el tipo de gasto tal como fue guardado (usando textContent) |
 | `gastos-vacio` | p, único | Visible con el texto "Aún no hay gastos registrados" solo cuando no hay gastos; oculto cuando hay al menos uno |
 | `ingreso-monto` | input type=number (step=0.01), único, en /ingresos.html | Campo para el monto del ingreso, con clase "form-control". Se vacía tras guardar con éxito |
-| `ingreso-tipo` | select, único, en /ingresos.html | Etiqueta visible "Tipo o billetera". Clase "form-control". Al cargar pide GET /api/categorias?clase=ingreso. Primera opción "Elige una categoría" con value "" (seleccionada por defecto), seguida de una option por cada categoría de ingreso en orden de id ascendente, con value y texto iguales al nombre. Vuelve a "" tras guardar con éxito |
+| `ingreso-tipo` | select, único, en /ingresos.html | Etiqueta visible "Tipo o billetera". Clase "form-select" o "form-control" de Bootstrap 5. Al cargar pide GET /api/categorias?clase=ingreso. Primera opción "Elige una categoría" con value "" (seleccionada por defecto), seguida de una option por cada categoría de ingreso en orden de id ascendente, con value y texto iguales al nombre. Vuelve a "" tras guardar con éxito |
 | `ingreso-sin-categorias` | p, único, en /ingresos.html | Visible con el texto "Primero crea una categoría de ingresos en Categorías" solo cuando no existe ninguna categoría de ingreso; oculto en caso contrario |
-| `ingreso-guardar` | button, único, en /ingresos.html | Clases "btn btn-primary". Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en ingreso-error "El monto debe ser mayor que 0"; si no, si ingreso-tipo tiene value "" muestra "El tipo de ingreso es obligatorio"; si no, hace POST /api/ingresos y al recibir 201 limpia el error, vacía ingreso-monto, devuelve ingreso-tipo a "" y recarga la lista. Si el servidor responde 422 muestra "Datos inválidos" |
+| `ingreso-guardar` | button, único, en /ingresos.html | Clases "btn btn-primary" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Valida en el cliente: si el monto está vacío, no es número o es <= 0 muestra en ingreso-error "El monto debe ser mayor que 0"; si no, si ingreso-tipo tiene value "" muestra "El tipo de ingreso es obligatorio"; si no, hace POST /api/ingresos y al recibir 201 limpia el error, vacía ingreso-monto, devuelve ingreso-tipo a "" y recarga la lista. Si el servidor responde 422 muestra "Datos inválidos" |
 | `ingreso-error` | p, único, en /ingresos.html | Mensaje de error de validación. Oculto o con texto vacío cuando no hay error |
 | `ingresos-lista` | ul, único, en /ingresos.html | Contiene un ingreso-item por cada ingreso, del más reciente al más antiguo |
 | `ingreso-item` | li, se repite por cada ingreso | Fila de un ingreso; contiene ingreso-item-monto e ingreso-item-tipo |
@@ -206,8 +208,8 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 | `ingreso-item-tipo` | span, uno por cada ingreso-item | Muestra el tipo o billetera tal como fue guardado (usando textContent) |
 | `ingresos-vacio` | p, único, en /ingresos.html | Visible con el texto "Aún no hay ingresos registrados" solo cuando no hay ingresos; oculto cuando hay al menos uno |
 | `categoria-nombre` | input type=text, único, en /categorias.html | Nombre de la nueva categoría, con clase "form-control". Se vacía tras guardar con éxito |
-| `categoria-clase` | select, único, en /categorias.html | Clase "form-control". Dos opciones: value "gasto" texto "Gasto" (seleccionada por defecto) y value "ingreso" texto "Ingreso". Conserva su valor tras guardar |
-| `categoria-guardar` | button, único, en /categorias.html | Clases "btn btn-primary". Si categoria-nombre está vacío tras recortar muestra en categoria-error "El nombre de la categoría es obligatorio"; si no, hace POST /api/categorias con {nombre, clase}; con 201 limpia el error, vacía categoria-nombre y recarga ambas listas; con 409 muestra "Ya existe una categoría con ese nombre"; con 422 muestra "Datos inválidos" |
+| `categoria-clase` | select, único, en /categorias.html | Clase "form-select" o "form-control" de Bootstrap 5. Dos opciones: value "gasto" texto "Gasto" (seleccionada por defecto) y value "ingreso" texto "Ingreso". Conserva su valor tras guardar |
+| `categoria-guardar` | button, único, en /categorias.html | Clases "btn btn-primary" de Bootstrap 5 (fondo calculado rgb(13, 110, 253)). Si categoria-nombre está vacío tras recortar muestra en categoria-error "El nombre de la categoría es obligatorio"; si no, hace POST /api/categorias con {nombre, clase}; con 201 limpia el error, vacía categoria-nombre y recarga ambas listas; con 409 muestra "Ya existe una categoría con ese nombre"; con 422 muestra "Datos inválidos" |
 | `categoria-error` | p, único, en /categorias.html | Mensaje de error. Oculto o con texto vacío cuando no hay error |
 | `categorias-gasto-lista` | ul, único, en /categorias.html | Contiene un categoria-gasto-item por cada categoría de gasto, en orden de id ascendente |
 | `categoria-gasto-item` | li, se repite por cada categoría de gasto | Su texto es exactamente el nombre de la categoría (textContent) |
@@ -221,7 +223,7 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 | `reporte-gasto-categoria` | span, uno por reporte-gasto-fila | Nombre del tipo (textContent) |
 | `reporte-gasto-monto` | span, uno por reporte-gasto-fila | Total del tipo con 2 decimales, ej. "20.00" |
 | `reporte-gasto-porcentaje` | span, uno por reporte-gasto-fila | Porcentaje entero del total de gastos: Math.round(total_tipo * 100 / gastos.total) seguido de "%", ej. "73%" |
-| `reporte-gasto-barra` | div, uno por reporte-gasto-fila | Barra de Bootstrap con clase "progress-bar"; su estilo en línea width es el mismo porcentaje (element.style.width, ej. "73%") |
+| `reporte-gasto-barra` | div, uno por reporte-gasto-fila | Barra de Bootstrap 5 con clase "progress-bar"; su estilo en línea width es el mismo porcentaje (element.style.width, ej. "73%") |
 | `reporte-gastos-vacio` | p, único, en /reportes.html | Visible con el texto "No hay gastos para mostrar" solo cuando no hay gastos |
 | `reporte-ingresos-total` | span, único, en /reportes.html | Total de ingresos con exactamente 2 decimales, ej. "1250.00"; "0.00" si no hay |
 | `reporte-ingresos-grafico` | div, único, en /reportes.html | Gráfico de barras horizontales de ingresos por tipo; contiene un reporte-ingreso-fila por cada elemento de ingresos.por_tipo, en el mismo orden |
@@ -229,7 +231,7 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 | `reporte-ingreso-categoria` | span, uno por reporte-ingreso-fila | Nombre del tipo o billetera (textContent) |
 | `reporte-ingreso-monto` | span, uno por reporte-ingreso-fila | Total del tipo con 2 decimales, ej. "1000.00" |
 | `reporte-ingreso-porcentaje` | span, uno por reporte-ingreso-fila | Porcentaje entero del total de ingresos: Math.round(total_tipo * 100 / ingresos.total) seguido de "%", ej. "80%" |
-| `reporte-ingreso-barra` | div, uno por reporte-ingreso-fila | Barra de Bootstrap con clase "progress-bar"; su estilo en línea width es el mismo porcentaje (ej. "80%") |
+| `reporte-ingreso-barra` | div, uno por reporte-ingreso-fila | Barra de Bootstrap 5 con clase "progress-bar"; su estilo en línea width es el mismo porcentaje (ej. "80%") |
 | `reporte-ingresos-vacio` | p, único, en /reportes.html | Visible con el texto "No hay ingresos para mostrar" solo cuando no hay ingresos |
 
 ## Supuestos
@@ -242,8 +244,11 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 - No hay moneda; el monto se muestra como número sin símbolo
 - Las pantallas son páginas HTML separadas: / (Gastos), /ingresos.html, /categorias.html y /reportes.html, enlazadas por una barra de navegación de Bootstrap
 - Los nombres de categoría se comparan de forma exacta tras recortar espacios ("Comida" y "comida" son distintas); para duplicados se responde 409
-- Los gráficos son barras horizontales con el componente progress de Bootstrap 3; el ancho de cada barra es el porcentaje entero del total de su clase
+- Los gráficos son barras horizontales con el componente progress de Bootstrap 5; el ancho de cada barra es el porcentaje entero del total de su clase
 - Cambios de base de datos en app/migraciones/001.sql: se agregan las tablas categorias e ingresos; la tabla gastos no cambia
+- El cambio a Bootstrap 5 es solo visual: las 4 páginas enlazan vendor/bootstrap5/css/bootstrap.min.css (antes de styles.css) y dejan de enlazar Bootstrap 3 y jQuery; como no se usan componentes con JavaScript (sin menú colapsable), no hace falta cargar bootstrap.bundle.min.js. No cambian la API, los textos, los data-testid ni la base de datos (no hay migración nueva)
+- Con Bootstrap 5 la barra usa "navbar navbar-expand bg-body-tertiary" en lugar de "navbar navbar-default" (que no existe en Bootstrap 5) y los enlaces usan "nav-link"; el color primario pasa de rgb(51, 122, 183) a rgb(13, 110, 253)
+- styles.css no debe sobrescribir el color de fondo de los botones btn-primary
 
 ## Fuera de alcance
 
@@ -255,3 +260,5 @@ Totales de gastos e ingresos y suma por tipo (categoría) para los gráficos
 - Billeteras con saldo propio o transferencias entre billeteras
 - Monedas y símbolos de moneda
 - Usuarios y login
+- Iconos (Bootstrap 5 local no incluye iconos) y tema oscuro
+- Línea 2 del pedido: Reemplazada por la línea 7: la interfaz deja de usar Bootstrap 3 y pasa a Bootstrap 5 en todas las pantallas (cubierta por F2)

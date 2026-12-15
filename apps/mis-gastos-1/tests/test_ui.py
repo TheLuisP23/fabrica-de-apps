@@ -5,7 +5,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-AZUL_PRIMARIO = "rgb(51, 122, 183)"
+AZUL_PRIMARIO = "rgb(13, 110, 253)"
+PAGINAS = ["/", "/ingresos.html", "/categorias.html", "/reportes.html"]
 
 
 def _guardar(pagina, monto, tipo):
@@ -240,28 +241,35 @@ def test_sin_categorias_de_gasto_muestra_aviso(pagina):
 # ------------------------------------------------------------- F2 · Bootstrap
 
 
+def _expect_navbar_bootstrap5(pagina):
+    nav = pagina.get_by_test_id("navegacion")
+    expect(nav).to_have_count(1)
+    expect(nav).to_have_class(_clase("navbar"))
+    expect(nav).to_have_class(_clase("navbar-expand"))
+
+
 @pytest.mark.criterio("F2-C1")
-def test_pagina_principal_usa_bootstrap(pagina):
+def test_pagina_principal_usa_bootstrap5(pagina):
     guardar = pagina.get_by_test_id("gasto-guardar")
     expect(guardar).to_have_class(_clase("btn"))
     expect(guardar).to_have_class(_clase("btn-primary"))
     expect(guardar).to_have_css("background-color", AZUL_PRIMARIO)
     expect(pagina.get_by_test_id("gasto-monto")).to_have_class(_clase("form-control"))
+    _expect_navbar_bootstrap5(pagina)
     nav = pagina.get_by_test_id("navegacion")
-    expect(nav).to_have_class(_clase("navbar"))
-    expect(nav).to_have_class(_clase("navbar-default"))
+    expect(nav).not_to_have_class(_clase("navbar-default"))
+    expect(nav.get_by_test_id("nav-gastos")).to_have_class(_clase("nav-link"))
 
 
 @pytest.mark.criterio("F2-C2")
-def test_otras_pantallas_usan_bootstrap(pagina, servidor):
+def test_otras_pantallas_usan_bootstrap5(pagina, servidor):
     _ir(pagina, servidor, "/ingresos.html")
     guardar = pagina.get_by_test_id("ingreso-guardar")
     expect(guardar).to_have_class(_clase("btn"))
     expect(guardar).to_have_class(_clase("btn-primary"))
     expect(guardar).to_have_css("background-color", AZUL_PRIMARIO)
     expect(pagina.get_by_test_id("ingreso-monto")).to_have_class(_clase("form-control"))
-    expect(pagina.get_by_test_id("navegacion")).to_have_count(1)
-    expect(pagina.get_by_test_id("navegacion")).to_have_class(_clase("navbar"))
+    _expect_navbar_bootstrap5(pagina)
 
     _ir(pagina, servidor, "/categorias.html")
     guardar = pagina.get_by_test_id("categoria-guardar")
@@ -269,12 +277,28 @@ def test_otras_pantallas_usan_bootstrap(pagina, servidor):
     expect(guardar).to_have_class(_clase("btn-primary"))
     expect(guardar).to_have_css("background-color", AZUL_PRIMARIO)
     expect(pagina.get_by_test_id("categoria-nombre")).to_have_class(_clase("form-control"))
-    expect(pagina.get_by_test_id("navegacion")).to_have_count(1)
-    expect(pagina.get_by_test_id("navegacion")).to_have_class(_clase("navbar"))
+    _expect_navbar_bootstrap5(pagina)
 
     _ir(pagina, servidor, "/reportes.html")
-    expect(pagina.get_by_test_id("navegacion")).to_have_count(1)
-    expect(pagina.get_by_test_id("navegacion")).to_have_class(_clase("navbar"))
+    _expect_navbar_bootstrap5(pagina)
+
+
+@pytest.mark.criterio("F2-C3")
+def test_paginas_enlazan_solo_bootstrap5(pagina, servidor):
+    for ruta in PAGINAS:
+        _ir(pagina, servidor, ruta)
+        expect(
+            pagina.locator('link[href*="vendor/bootstrap5/css/bootstrap.min.css"]'),
+            f"{ruta}: debe enlazar Bootstrap 5 una vez",
+        ).to_have_count(1)
+        expect(
+            pagina.locator('link[href*="vendor/bootstrap/css/"]'),
+            f"{ruta}: no debe enlazar Bootstrap 3",
+        ).to_have_count(0)
+        expect(
+            pagina.locator('script[src*="jquery"], script[src*="vendor/bootstrap/js/"]'),
+            f"{ruta}: no debe cargar jQuery ni el JS de Bootstrap 3",
+        ).to_have_count(0)
 
 
 # ------------------------------------------------------------ F3 · Navegación

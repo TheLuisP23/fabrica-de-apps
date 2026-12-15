@@ -3,21 +3,18 @@
   "fallo": null,
   "nombre": "Mis Gastos",
   "slug": "mis-gastos",
-  "costo_usd": 3.6087,
+  "costo_usd": 2.7567,
   "pedido": [
     "Registrar mis gastos de forma básica: solo cuánto gasté y el tipo de gasto",
     "Usar Bootstrap 3 en la interfaz de la aplicación",
     "Tener distintas pantallas, incluida una para el registro de ingresos",
     "Indicar en cada ingreso el tipo de ingreso o a qué billetera pertenece",
     "Crear yo mismo las categorías, tanto para gastos como para ingresos, y usarlas al registrarlos",
-    "Ver reportes visuales con gráficos de mis gastos e ingresos"
+    "Ver reportes visuales con gráficos de mis gastos e ingresos",
+    "Cambiar el estilo de la interfaz de Bootstrap 3 a Bootstrap 5 en todas las pantallas"
   ],
   "cambio": [
-    "Usar Bootstrap 3 en la interfaz de la aplicación",
-    "Tener distintas pantallas, incluida una para el registro de ingresos",
-    "Indicar en cada ingreso el tipo de ingreso o a qué billetera pertenece",
-    "Crear yo mismo las categorías, tanto para gastos como para ingresos, y usarlas al registrarlos",
-    "Ver reportes visuales con gráficos de mis gastos e ingresos"
+    "Cambiar el estilo de la interfaz de Bootstrap 3 a Bootstrap 5 en todas las pantallas"
   ],
   "etapas": [
     {
@@ -25,54 +22,42 @@
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 256,
-      "costo_usd": 0.8416
+      "segundos": 151,
+      "costo_usd": 0.7624
     },
     {
       "etapa": "Pruebas (fase roja)",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 508,
-      "costo_usd": 1.7677
+      "segundos": 240,
+      "costo_usd": 1.2858
     },
     {
       "etapa": "Implementación y QA",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 761,
-      "costo_usd": 3.0764
+      "segundos": 397,
+      "costo_usd": 2.286
     },
     {
       "etapa": "Revisión",
       "intento": 1,
       "ok": true,
       "errores": [],
-      "segundos": 804,
-      "costo_usd": 3.6087
+      "segundos": 424,
+      "costo_usd": 2.7567
     }
   ],
   "revision": {
-    "resumen": "Revisé a mano rutas.py, migraciones/001.sql, las 4 páginas HTML y todo el JS y CSS propio. No pude ejecutar nada: el sandbox de Bash no arrancó porque falta socat. Por eso no corrí pytest ni ruff, y lo que sigue sale solo de leer el código. No encontré ningún fallo bloqueante. Todas las consultas SQL usan parámetros; los nombres de tabla en los f-string los fija el código y no vienen del usuario. Todo el texto del usuario se pinta con textContent. Las tablas nuevas van en la migración 001 y la tabla gastos no se toca. Las validaciones de la API y del cliente, los mensajes, el orden de listas y reportes (total descendente y luego tipo, con redondeo a 2 decimales), los porcentajes y anchos de las barras, la navegación y las clases de Bootstrap 3 coinciden con la spec. No hay código que detecte el entorno de pruebas. Quedan tres detalles menores: montos enteros muy grandes provocan un 500 en vez de guardarse o dar 422, y el maxlength del campo de nombre recorta algunos nombres válidos.",
+    "resumen": "Revisé la API (rutas.py), el esquema, la migración 001 y las 4 páginas con su JS y CSS, comparándolos con la spec. No encontré fallos bloqueantes. Todo el SQL usa parámetros. Las tablas que se interpolan en las consultas (\"gastos\"/\"ingresos\") las fija el código, no el usuario. El texto del usuario se pinta siempre con textContent. No hay código que detecte el entorno de pruebas. Las 4 páginas enlazan solo Bootstrap 5, sin jQuery ni Bootstrap 3, y la barra de navegación tiene las clases y enlaces que pide la spec. La validación del cliente y del servidor coincide con los criterios, incluidos el recorte de espacios, el límite de 50 caracteres, el 409 por duplicado dentro de la misma clase y el 422 si el tipo no es una categoría de la clase correcta. Los reportes agrupan por el texto exacto del tipo, redondean a 2 decimales y ordenan por total descendente y luego por tipo. Ese orden por punto de código equivale al orden binario UTF-8 de SQLite. Las listas salen por id descendente y los selects de categorías por id ascendente. Solo encontré un detalle menor de robustez con montos enteros enormes.",
     "hallazgos": [
       {
         "severidad": "menor",
         "archivo": "app/rutas.py",
-        "problema": "Un monto entero mayor que 2^63-1 pasa la validación, pero sqlite3 lanza OverflowError al insertarlo y la respuesta es 500, no 201 ni 422. La spec dice que 'el monto no tiene límite superior'. Desde la interfaz también pasa: JSON.stringify serializa 1e20 como entero.",
-        "escenario": "En / escribir 100000000000000000000 en gasto-monto, elegir una categoría y pulsar gasto-guardar: el servidor responde 500 y gasto-error muestra 'No se pudo guardar el gasto'. Lo mismo con POST /api/gastos {\"monto\": 100000000000000000000, \"tipo\": \"Comida\"}. No se guarda nada, así que no hay corrupción de datos."
-      },
-      {
-        "severidad": "menor",
-        "archivo": "app/rutas.py",
-        "problema": "Si el monto es un entero tan grande que no cabe en un float, math.isfinite lanza OverflowError y la respuesta es 500 en vez del 422 que pide la spec para montos no válidos.",
-        "escenario": "POST /api/gastos con el cuerpo literal {\"monto\": 1 seguido de 400 ceros, \"tipo\": \"Comida\"}: responde 500 Internal Server Error."
-      },
-      {
-        "severidad": "menor",
-        "archivo": "app/static/categorias.html",
-        "problema": "maxlength=50 cuenta unidades UTF-16 sobre el valor sin recortar. Por eso el navegador corta nombres que la API acepta: los que tienen espacios al inicio o al final, o emojis (el servidor cuenta caracteres).",
-        "escenario": "Pegar en categoria-nombre un nombre de 50 caracteres con dos espacios delante: el navegador lo corta a 50 contando los espacios y se guarda un nombre de 48 caracteres, distinto del que se escribió."
+        "problema": "Un monto entero JSON muy grande no se rechaza con 422: provoca un error 500. math.isfinite() lanza OverflowError con enteros que no caben en un float. Si el entero sí cabe en un float pero supera 2^63-1, el error lo lanza sqlite3 al insertarlo. No se pierden datos, pero el cliente recibe un error interno en lugar de una respuesta de validación.",
+        "escenario": "Con la categoría de gasto \"Comida\" creada, hacer POST /api/gastos con el cuerpo {\"monto\": 1e400 escrito como entero (un 1 seguido de 400 ceros), \"tipo\": \"Comida\"} devuelve 500. Con {\"monto\": 99999999999999999999, \"tipo\": \"Comida\"} también falla, esta vez en el INSERT. Lo mismo ocurre en POST /api/ingresos."
       }
     ]
   },
@@ -315,16 +300,23 @@
       "ok": true,
       "fallo": false
     },
-    "tests/test_ui.py::test_pagina_principal_usa_bootstrap[chromium]": {
+    "tests/test_ui.py::test_pagina_principal_usa_bootstrap5[chromium]": {
       "criterios": [
         "F2-C1"
       ],
       "ok": true,
       "fallo": false
     },
-    "tests/test_ui.py::test_otras_pantallas_usan_bootstrap[chromium]": {
+    "tests/test_ui.py::test_otras_pantallas_usan_bootstrap5[chromium]": {
       "criterios": [
         "F2-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_paginas_enlazan_solo_bootstrap5[chromium]": {
+      "criterios": [
+        "F2-C3"
       ],
       "ok": true,
       "fallo": false

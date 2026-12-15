@@ -1,4 +1,4 @@
-/* Ajustes sobre Bootstrap 3. No se redefinen los colores de .btn-primary. */
+/* Ajustes sobre Bootstrap 5. No se redefinen los colores de .btn-primary. */
 
 :root {
   --fondo: #f4f6f8;
@@ -11,8 +11,6 @@
 body {
   background: var(--fondo);
   color: var(--texto);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 15px;
   line-height: 1.5;
 }
 
@@ -20,37 +18,33 @@ body {
 
 /* ------------------------------------------------------------ Navegación */
 
-.navbar-default {
-  background: #ffffff;
-  border-color: #e1e6ec;
+.barra {
+  margin-bottom: 1.5rem;
   box-shadow: 0 1px 3px rgba(20, 30, 50, 0.06);
 }
 
-.navbar-default .navbar-brand {
-  color: var(--texto);
-  font-weight: 700;
-}
+.barra .navbar-brand { color: var(--texto); }
 
-/* Enlaces siempre visibles y en línea, también en el móvil (sin menú colapsable). */
-.navbar-nav {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0;
-}
+/* Enlaces siempre visibles, también en el móvil (sin menú colapsable): si no caben, bajan de línea. */
+.barra > .container { flex-wrap: wrap; }
 
-.navbar-nav > li { float: none; }
+.barra .navbar-nav { flex-wrap: wrap; }
 
-.navbar-default .navbar-nav > li > a {
-  color: #4a4a4a; /* más contraste que el #777 por defecto */
+.barra .nav-link {
+  color: #3d4652; /* más contraste que el gris por defecto */
   font-weight: 600;
+  border-radius: 6px;
 }
 
-.navbar-default .navbar-nav > .active > a,
-.navbar-default .navbar-nav > .active > a:hover,
-.navbar-default .navbar-nav > .active > a:focus {
-  color: #1d4f7c;
-  background: #e8f0f8;
-  box-shadow: inset 0 -3px 0 #337ab7;
+.barra .navbar-nav .nav-link.active {
+  color: #0a4fb8;
+  background: #e7f0ff;
+  box-shadow: inset 0 -3px 0 #0d6efd;
+}
+
+.barra.navbar-expand .navbar-nav .nav-link {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
 }
 
 /* ------------------------------------------------------------- Estructura */
@@ -74,19 +68,22 @@ body {
   color: var(--suave);
 }
 
-.panel {
+.tarjeta {
+  margin-bottom: 1.5rem;
   border-color: #e1e6ec;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(20, 30, 50, 0.06);
 }
 
-.panel-default > .panel-heading {
+.row > * > .tarjeta { margin-bottom: 0; }
+
+.tarjeta > .card-header {
   background: #fafbfc;
   border-color: #e8ecf1;
-  border-radius: 8px 8px 0 0;
 }
 
-.panel-title {
+.tarjeta-titulo {
+  margin: 0;
   font-size: 1.1rem;
   font-weight: 700;
 }
@@ -100,20 +97,24 @@ body {
   align-items: end;
 }
 
-.formulario .form-group { margin-bottom: 0; }
+.form-label {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
 
-.control-label { font-weight: 600; }
-
-.form-control { height: 40px; }
+.form-control,
+.form-select { min-height: 40px; }
 
 .boton { min-height: 40px; font-weight: 600; }
 
-.form-control[aria-invalid="true"] { border-color: #a94442; }
+.form-control[aria-invalid="true"],
+.form-select[aria-invalid="true"] { border-color: #dc3545; }
 
 /* Foco bien visible para teclado en enlaces, campos y botones. */
 a:focus-visible,
 .btn:focus-visible,
-.form-control:focus-visible {
+.form-control:focus-visible,
+.form-select:focus-visible {
   outline: 3px solid var(--foco);
   outline-offset: 2px;
 }
@@ -202,7 +203,7 @@ a:focus-visible,
   color: var(--suave);
 }
 
-.fila-reporte .progress { margin-bottom: 0; height: 14px; }
+.fila-reporte .progress { height: 14px; }
 
 /* ----------------------------------------------------------------- Móvil */
 
@@ -210,5 +211,5 @@ a:focus-visible,
   .cabecera h1 { font-size: 1.6rem; }
   .formulario { grid-template-columns: 1fr; }
   .boton { width: 100%; }
-  .navbar-default .navbar-nav > li > a { padding: 10px 12px; }
+  .barra.navbar-expand .navbar-nav .nav-link { padding: 0.5rem 0.6rem; }
 }

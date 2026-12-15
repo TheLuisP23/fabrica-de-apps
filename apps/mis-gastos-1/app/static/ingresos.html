@@ -5,20 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ingresos · Mis Gastos</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap5/css/bootstrap.min.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <nav class="navbar navbar-default navbar-static-top" data-testid="navegacion" aria-label="Principal">
+  <nav class="navbar navbar-expand bg-body-tertiary border-bottom barra" data-testid="navegacion" aria-label="Principal">
     <div class="container">
-      <div class="navbar-header">
-        <a class="navbar-brand" href="/">Mis Gastos</a>
-      </div>
-      <ul class="nav navbar-nav">
-        <li><a href="/" data-testid="nav-gastos">Gastos</a></li>
-        <li class="active"><a href="/ingresos.html" data-testid="nav-ingresos" aria-current="page">Ingresos</a></li>
-        <li><a href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
-        <li><a href="/reportes.html" data-testid="nav-reportes">Reportes</a></li>
+      <a class="navbar-brand fw-bold" href="/">Mis Gastos</a>
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="/" data-testid="nav-gastos">Gastos</a></li>
+        <li class="nav-item"><a class="nav-link active" href="/ingresos.html" data-testid="nav-ingresos" aria-current="page">Ingresos</a></li>
+        <li class="nav-item"><a class="nav-link" href="/categorias.html" data-testid="nav-categorias">Categorías</a></li>
+        <li class="nav-item"><a class="nav-link" href="/reportes.html" data-testid="nav-reportes">Reportes</a></li>
       </ul>
     </div>
   </nav>
@@ -29,27 +27,27 @@
       <p class="subtitulo">Anota cuánto dinero entra y por dónde.</p>
     </header>
 
-    <section class="panel panel-default" aria-labelledby="titulo-nuevo">
-      <div class="panel-heading">
-        <h2 id="titulo-nuevo" class="panel-title">Nuevo ingreso</h2>
+    <section class="card tarjeta" aria-labelledby="titulo-nuevo">
+      <div class="card-header">
+        <h2 id="titulo-nuevo" class="tarjeta-titulo">Nuevo ingreso</h2>
       </div>
-      <div class="panel-body">
+      <div class="card-body">
         <p data-testid="ingreso-sin-categorias" class="alert alert-info aviso" hidden>Primero crea una categoría de ingresos en <a href="/categorias.html" class="alert-link">Categorías</a></p>
         <form id="form-ingreso" class="formulario" novalidate>
-          <div class="form-group">
-            <label for="ingreso-monto" class="control-label">Monto</label>
+          <div>
+            <label for="ingreso-monto" class="form-label">Monto</label>
             <input id="ingreso-monto" data-testid="ingreso-monto" class="form-control" type="number"
                    step="0.01" inputmode="decimal" placeholder="0.00" autocomplete="off"
                    aria-describedby="ingreso-error">
           </div>
-          <div class="form-group">
-            <label for="ingreso-tipo" class="control-label">Tipo o billetera</label>
-            <select id="ingreso-tipo" data-testid="ingreso-tipo" class="form-control"
+          <div>
+            <label for="ingreso-tipo" class="form-label">Tipo o billetera</label>
+            <select id="ingreso-tipo" data-testid="ingreso-tipo" class="form-select"
                     aria-describedby="ingreso-error">
               <option value="">Elige una categoría</option>
             </select>
           </div>
-          <div class="form-group">
+          <div>
             <button id="ingreso-guardar" data-testid="ingreso-guardar" type="submit"
                     class="btn btn-primary boton">Guardar ingreso</button>
           </div>
@@ -58,11 +56,11 @@
       </div>
     </section>
 
-    <section class="panel panel-default" aria-labelledby="titulo-lista">
-      <div class="panel-heading">
-        <h2 id="titulo-lista" class="panel-title">Ingresos registrados</h2>
+    <section class="card tarjeta" aria-labelledby="titulo-lista">
+      <div class="card-header">
+        <h2 id="titulo-lista" class="tarjeta-titulo">Ingresos registrados</h2>
       </div>
-      <div class="panel-body">
+      <div class="card-body">
         <p data-testid="ingresos-vacio" class="vacio" hidden>Aún no hay ingresos registrados</p>
         <ul data-testid="ingresos-lista" class="list-group lista"></ul>
       </div>

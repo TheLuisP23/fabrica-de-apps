@@ -33,16 +33,17 @@ function crearFila(entrada, total, singular, colorBarra) {
     cifras,
   );
 
+  // Bootstrap 5.3: los atributos ARIA van en el contenedor .progress.
   const progreso = document.createElement("div");
   progreso.className = "progress";
+  progreso.setAttribute("role", "progressbar");
+  progreso.setAttribute("aria-valuemin", "0");
+  progreso.setAttribute("aria-valuemax", "100");
+  progreso.setAttribute("aria-valuenow", String(porcentaje));
+  progreso.setAttribute("aria-label", `${entrada.tipo}: ${texto}`);
   const barra = document.createElement("div");
   barra.className = `progress-bar ${colorBarra}`;
   barra.dataset.testid = `reporte-${singular}-barra`;
-  barra.setAttribute("role", "progressbar");
-  barra.setAttribute("aria-valuemin", "0");
-  barra.setAttribute("aria-valuemax", "100");
-  barra.setAttribute("aria-valuenow", String(porcentaje));
-  barra.setAttribute("aria-label", `${entrada.tipo}: ${texto}`);
   barra.style.width = texto;
   progreso.append(barra);
 
@@ -63,8 +64,8 @@ async function cargar() {
     const r = await fetch("/api/reportes");
     if (!r.ok) throw new Error(String(r.status));
     const datos = await r.json();
-    pintarSeccion(datos.gastos, "gasto", "gastos", "progress-bar-danger");
-    pintarSeccion(datos.ingresos, "ingreso", "ingresos", "progress-bar-success");
+    pintarSeccion(datos.gastos, "gasto", "gastos", "bg-danger");
+    pintarSeccion(datos.ingresos, "ingreso", "ingresos", "bg-success");
     error.hidden = true;
   } catch {
     error.textContent = "No se pudieron cargar los reportes";
