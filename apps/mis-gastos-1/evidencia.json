@@ -1,0 +1,175 @@
+{
+  "ok": true,
+  "fallo": null,
+  "nombre": "Mis Gastos",
+  "slug": "mis-gastos",
+  "costo_usd": 1.1076,
+  "pedido": [
+    "Registrar mis gastos de forma básica: solo cuánto gasté y el tipo de gasto"
+  ],
+  "cambio": [],
+  "etapas": [
+    {
+      "etapa": "Spec",
+      "intento": 1,
+      "ok": true,
+      "errores": [],
+      "segundos": 35,
+      "costo_usd": 0.1476
+    },
+    {
+      "etapa": "Pruebas (fase roja)",
+      "intento": 1,
+      "ok": true,
+      "errores": [],
+      "segundos": 133,
+      "costo_usd": 0.4682
+    },
+    {
+      "etapa": "Implementación y QA",
+      "intento": 1,
+      "ok": true,
+      "errores": [],
+      "segundos": 212,
+      "costo_usd": 0.8758
+    },
+    {
+      "etapa": "Revisión",
+      "intento": 1,
+      "ok": true,
+      "errores": [],
+      "segundos": 235,
+      "costo_usd": 1.1076
+    }
+  ],
+  "revision": {
+    "hallazgos": [
+      {
+        "severidad": "menor",
+        "archivo": "app/rutas.py",
+        "problema": "Un monto entero muy grande provoca un error 500 en vez de 201 o 422. Puede fallar `math.isfinite` (OverflowError al pasar a float) o el INSERT, porque sqlite3 no acepta enteros mayores de 2^63. La spec dice que el monto no tiene límite superior.",
+        "escenario": "POST /api/gastos con {\"monto\": 100000000000000000000, \"tipo\": \"Casa\"} → 500 (Python int too large to convert to SQLite INTEGER). Con un entero de más de 400 dígitos → 500 por OverflowError en math.isfinite."
+      },
+      {
+        "severidad": "menor",
+        "archivo": "app/static/app.js",
+        "problema": "`toFixed(2)` no cumple el formato \"exactamente 2 decimales\" para montos ≥ 1e21, porque devuelve notación exponencial. Además, montos válidos menores que 0.005 se muestran como \"0.00\".",
+        "escenario": "Registrar por API {\"monto\": 1e21, \"tipo\": \"X\"} y abrir la página: gasto-item-monto muestra \"1e+21\". Registrar {\"monto\": 0.001, \"tipo\": \"X\"}: se muestra \"0.00\"."
+      },
+      {
+        "severidad": "menor",
+        "archivo": "app/static/index.html",
+        "problema": "`maxlength=50` cuenta unidades UTF-16 y el servidor cuenta caracteres (code points). Un tipo con emojis u otros caracteres fuera del BMP queda cortado en la interfaz antes de llegar a 50 caracteres.",
+        "escenario": "Escribir o pegar 30 emojis en gasto-tipo: el navegador solo deja 25, aunque el servidor aceptaría los 30."
+      }
+    ],
+    "resumen": "No encontré fallos bloqueantes. La API valida el monto (numérico, finito y mayor que 0, rechaza booleanos) y el tipo (recorta espacios, 1 a 50 caracteres). Devuelve 201 o 422 según la spec, lista por id descendente y guarda en SQLite con parámetros. El frontend usa textContent y valida en el orden que pide la spec, con los mensajes exactos. Muestra \\\"Datos inválidos\\\" ante un 422, vacía los campos tras guardar y alterna gastos-vacio. La regla `[hidden]` con `!important` garantiza que los elementos ocultos no se vean. No hay código que detecte el entorno de pruebas. Solo hay detalles menores con valores extremos. Esta revisión es solo de lectura del código: Bash no funcionó porque el sandbox no pudo arrancar, así que no ejecuté pruebas ni la app."
+  },
+  "pruebas": {
+    "tests/test_api.py::test_registrar_gasto_y_listarlo": {
+      "criterios": [
+        "F1-C1"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_se_recorta": {
+      "criterios": [
+        "F1-C2"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_monto_invalido_responde_422": {
+      "criterios": [
+        "F1-C3"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_invalido_responde_422": {
+      "criterios": [
+        "F1-C4"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_tipo_de_50_caracteres_es_valido": {
+      "criterios": [
+        "F1-C4"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_lista_mas_reciente_primero": {
+      "criterios": [
+        "F1-C5"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_api.py::test_gastos_persisten_tras_reinicio": {
+      "criterios": [
+        "F1-C6"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_lista_vacia_muestra_mensaje[chromium]": {
+      "criterios": [
+        "F1-C7"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_registrar_gasto_desde_formulario[chromium]": {
+      "criterios": [
+        "F1-C8"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_gasto_registrado_sigue_tras_recargar[chromium]": {
+      "criterios": [
+        "F1-C8"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_monto_vacio_muestra_error[chromium]": {
+      "criterios": [
+        "F1-C9"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_monto_cero_muestra_error[chromium]": {
+      "criterios": [
+        "F1-C9"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_tipo_vacio_muestra_error[chromium]": {
+      "criterios": [
+        "F1-C10"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_error_se_limpia_al_guardar_bien[chromium]": {
+      "criterios": [
+        "F1-C11"
+      ],
+      "ok": true,
+      "fallo": false
+    },
+    "tests/test_ui.py::test_lista_muestra_gastos_de_api_mas_reciente_primero[chromium]": {
+      "criterios": [
+        "F1-C12"
+      ],
+      "ok": true,
+      "fallo": false
+    }
+  }
+}
